@@ -1,0 +1,12 @@
+{
+  "min_coverage": 0.45,
+  "min_map_iou": 0.45,
+  "max_pose_rmse_m": 0.25,
+  "min_loop_improvement": 0.25,
+  "min_clearance_gain_m": 0.05,
+  "min_reachable_success": 0.8,
+  "heldout_seeds": [101, 103, 107, 109, 113],
+  "goal_tolerance_m": 0.4,
+  "max_time_ratio": 1.6,
+  "max_path_ratio": 1.5
+}

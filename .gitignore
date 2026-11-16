@@ -1,0 +1,22 @@
+.venv/
+.uv-cache/
+.pytest_cache/
+__pycache__/
+.runtime/
+.sealed/
+# Generated artifacts stay local, except compact benchmark evidence
+# (report.json, cases.csv, report.md, plots, SHA256SUMS, proposal, commitment).
+outputs/*
+!outputs/generated_benchmark/
+outputs/generated_benchmark/*/cache/
+outputs/generated_benchmark/*/traces/
+*.egg-info/
+MUJOCO_LOG.TXT
+data/*.carmen
+data/*.part
+
+# Local planning material (never published)
+docs/industrial-courier-prd.md
+docs/industrial-feasibility.md
+docs/warehouse-feasibility.md
+docs/industrial-tickets/

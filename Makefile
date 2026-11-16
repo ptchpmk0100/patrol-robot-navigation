@@ -1,0 +1,70 @@
+.PHONY: setup test demo verify-isolation benchmark courier-preview industrial-preview industrial-development-v2 industrial-heldout-v2 generated-preview fetch-real-scan real-scan-replay industrial-coexistence industrial-final-demo check-regressions
+
+export UV_CACHE_DIR := $(CURDIR)/.uv-cache
+export PYTHONDONTWRITEBYTECODE := 1
+export PYTHONPATH := src
+export CUDA_VISIBLE_DEVICES := -1
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD := 1
+
+setup:
+	uv sync --frozen
+
+test: setup
+	.venv/bin/python -m pytest
+
+demo: setup
+	bash tools/run_isolated.sh .venv/bin/python -m mobile_fusion.demo --out outputs/demo.mp4
+
+verify-isolation:
+	bash tools/run_isolated.sh .venv/bin/python -m mobile_fusion.verify --case isolation
+
+benchmark:
+	bash tools/run_isolated.sh .venv/bin/python -m mobile_fusion.verify --case benchmark --seeds 50
+
+courier-preview: setup
+	.venv/bin/python -m mobile_fusion.courier_video
+
+industrial-preview: setup
+	.venv/bin/python -m mobile_fusion.industrial.video
+
+industrial-development-v2: setup
+	bash tools/run_isolated.sh .venv/bin/python -m mobile_fusion.industrial.development_v2 \
+		--workers 4 --output outputs/generated_benchmark/development
+
+# One generated-warehouse (v2) order as video (GPU/EGL render).
+# Override: make generated-preview SEED=9011 FAMILY=cross ORDER=bay_a POLICY=risk
+SEED ?= 9011
+FAMILY ?= cross
+ORDER ?= bay_a
+POLICY ?= risk
+generated-preview: setup
+	.venv/bin/python -m mobile_fusion.industrial.video --generated-seed $(SEED) \
+		--family $(FAMILY) --order $(ORDER) --policy $(POLICY)
+
+# Public Intel Lab laser log (see data/ATTRIBUTION.md) -> qualitative maps.
+fetch-real-scan:
+	bash tools/fetch_real_scan.sh
+
+real-scan-replay: setup fetch-real-scan
+	.venv/bin/python -m mobile_fusion.radish --compare
+
+# Optional: measure coexistence with a co-running project (see tools/coexistence.py --help);
+# never writes to the other project.
+industrial-coexistence: setup
+	.venv/bin/python tools/coexistence.py
+
+# Final demo video (GPU/EGL render): pickup, crossing traffic, delivery, return.
+industrial-final-demo: setup
+	.venv/bin/python -m mobile_fusion.industrial.video --final
+
+# Sealed held-out benchmark. Runs ONCE; refuses a second attempt.
+industrial-heldout-v2: setup
+	bash tools/run_isolated.sh .venv/bin/python -m mobile_fusion.industrial.heldout_v2 --workers 4
+
+# Every built gate plus unit tests; fails if any regressed.
+check-regressions: setup
+	bash tools/check_regressions.sh
+
+include acceptance/targets.mk
+include acceptance/industrial_targets.mk
+include acceptance/generated_benchmark_targets.mk

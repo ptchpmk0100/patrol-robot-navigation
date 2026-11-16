@@ -1,0 +1,15 @@
+{
+  "max_median_path_ratio": 1.4,
+  "max_median_time_ratio": 1.5,
+  "max_memory_bytes": 4294967296,
+  "max_official_seconds": 600,
+  "max_risk_contacts": 0,
+  "max_workers": 4,
+  "min_median_clearance_gain_m": 0.05,
+  "min_median_coverage": 0.55,
+  "min_median_map_iou": 0.4,
+  "min_p10_coverage": 0.45,
+  "min_p10_map_iou": 0.3,
+  "min_paired_success_rate": 0.8,
+  "min_risk_success_rate": 0.9
+}

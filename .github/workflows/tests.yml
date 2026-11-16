@@ -1,0 +1,19 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CUDA_VISIBLE_DEVICES: "-1"
+      MUJOCO_GL: egl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: System libraries (offscreen EGL rendering)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libgles2 libegl-mesa0
+      - name: Unit tests (pinned environment via uv sync --frozen)
+        run: make test

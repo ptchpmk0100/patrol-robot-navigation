@@ -1,0 +1,10 @@
+{
+  "generator_version": "warehouse-v2",
+  "manifest_sha256": "ae32501a05a95e7a8ce3d497a19942dd4a6ebd502eb0caafd7421d7d047d951f",
+  "orders": [
+    "bay_a",
+    "bay_c"
+  ],
+  "schema_version": 1,
+  "world_count": 20
+}

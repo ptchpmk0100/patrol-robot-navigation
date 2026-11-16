@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "generator_version": "warehouse-v2",
+  "development_worlds": 8,
+  "heldout_worlds": 20,
+  "orders": ["bay_a", "bay_c"],
+  "policies": ["baseline", "risk"],
+  "max_workers": 4,
+  "max_memory_bytes": 4294967296,
+  "max_official_seconds": 600,
+  "min_risk_success_rate": 0.90,
+  "max_risk_contacts": 0,
+  "min_median_clearance_gain_m": 0.05,
+  "max_median_time_ratio": 1.50,
+  "max_median_path_ratio": 1.40,
+  "min_median_coverage": 0.55,
+  "min_median_map_iou": 0.40,
+  "min_p10_coverage": 0.45,
+  "min_p10_map_iou": 0.30,
+  "min_paired_success_rate": 0.80
+}
