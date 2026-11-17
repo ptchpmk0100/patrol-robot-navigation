@@ -88,3 +88,11 @@ check-campaign:
 .PHONY: check-worlds
 check-worlds: setup
 	.venv/bin/python tools/check_worlds.py
+
+.PHONY: check-mapping
+check-mapping:
+	bash tools/run_mapping_check.sh
+
+.PHONY: check-localization
+check-localization:
+	bash tools/run_localization_check.sh
