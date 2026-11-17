@@ -172,3 +172,11 @@ def test_spread_report_final_pose_and_path_deviation(tmp_path, mission):
     assert dev[1]["max_m"] == pytest.approx(0.1, abs=0.01) and dev[2]["max_m"] == pytest.approx(0.2, abs=0.01)
     assert rep["mission_time"]["spread"] >= 0.0
     assert "Final pose" in rep["markdown"] and "P1" in rep["markdown"]
+
+
+def test_rows_carry_idle_fraction_path_ratio_and_cpu_when_available(tmp_path, mission):
+    code = FAKE_OK + "\nimport json\njson.dump({'planner_server': 1.5}, open(sys.argv[1] + '/cpu.json', 'w'))\n"
+    table = run_campaign(campaign(tmp_path, mission, code, repeats=2), tmp_path / "out")
+    r = table["runs"][0]
+    assert 0.0 < r["idle_fraction"] < 0.5 and r["path_ratio"] == pytest.approx(1.0, rel=0.1) and r["cpu"] == {"planner_server": 1.5}
+    assert table["summary"]["path_ratio"]["n"] == 2 and table["summary"]["idle_fraction"]["median"] > 0

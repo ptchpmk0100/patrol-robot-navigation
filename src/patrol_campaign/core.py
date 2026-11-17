@@ -14,7 +14,7 @@ Run statuses (all but "passed" count as failed runs, none is ever dropped):
 import json, math, os, signal, statistics, subprocess, time
 from pathlib import Path
 
-from patrol_eval import evaluate
+from patrol_eval import evaluate, metrics
 
 STATUSES = ("passed", "failed", "failed_start", "aborted")
 KILL_GRACE_S = 25.0
@@ -82,6 +82,17 @@ def _run_one(spec, mission, index, run_dir):
         row.update({k: verdict.get(k) for k in ("mission_time", "mission_time_moving", "collisions", "path_length",
                                                 "min_clearance")})
         row["reasons"] += list(verdict["reasons"])
+        try:                                                  # extra metrics need only the record and the spec; never fatal
+            row["idle_fraction"] = metrics.idle_fraction(rec, mission, verdict.get("dock_time"))
+            row["path_ratio"] = metrics.path_ratio(verdict.get("path_length"), mission)
+        except Exception as e:                                # noqa: BLE001
+            row["reasons"].append(f"metrics_error:{type(e).__name__}")
+    cpu = run_dir / "cpu.json"                                # written by the run command if it measures CPU time (optional)
+    if cpu.exists():
+        try:
+            row["cpu"] = json.loads(cpu.read_text())
+        except json.JSONDecodeError:
+            row["reasons"].append("cpu_json_unreadable")
     if capped:
         status = "aborted"
         row["reasons"].append("wall_cap")
@@ -126,6 +137,8 @@ def summarise(rows, planned):
             "wall_s": _stats([r["wall_s"] for r in rows]),
             "path_length": _stats([r["path_length"] for r in ok if r.get("path_length") is not None]),
             "min_clearance": _stats([r["min_clearance"] for r in ok if r.get("min_clearance") is not None]),
+            "idle_fraction": _stats([r["idle_fraction"] for r in ok if r.get("idle_fraction") is not None]),
+            "path_ratio": _stats([r["path_ratio"] for r in ok if r.get("path_ratio") is not None]),
             "collisions_total": sum(r.get("collisions") or 0 for r in rows)}
 
 
