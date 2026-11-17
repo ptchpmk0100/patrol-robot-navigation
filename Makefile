@@ -72,3 +72,7 @@ include acceptance/generated_benchmark_targets.mk
 .PHONY: check-skeleton
 check-skeleton:
 	bash tools/run_skeleton_check.sh
+
+.PHONY: check-evaluator
+check-evaluator: setup
+	.venv/bin/python -m pytest tests/test_patrol_eval.py -q
