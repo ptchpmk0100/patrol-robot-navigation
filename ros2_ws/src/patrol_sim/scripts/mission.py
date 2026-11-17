@@ -21,6 +21,8 @@ ap.add_argument("--mission", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--hold-file", help="optional: after Nav2 is active, wait (wall clock, at most 120 s) until this file exists "
                                     "before starting the mission clock; the harness uses it to inspect the idle stack")
+ap.add_argument("--managed", help="comma list of the lifecycle nodes to wait for (default: the Nav2 navigation set)")
+ap.add_argument("--save-map", help="optional: when the mission has ended, save the current /map to PREFIX.pgm and PREFIX.yaml (mapping runs)")
 args = ap.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 spec = json.load(open(args.mission))
 log = {}
@@ -48,6 +50,8 @@ def now_s(nav):
 
 MANAGED = ["map_server", "planner_server", "controller_server", "behavior_server", "velocity_smoother",
            "collision_monitor", "waypoint_follower", "bt_navigator"]
+if args.managed:
+    MANAGED = args.managed.split(",")
 STARTUP_WALL_S = 90.0
 RESEND_S = 8.0           # resend STARTUP if the first node is still unconfigured this long after a send
 STALL_S = 25.0           # no state change in any managed node for this long: reset and start again
@@ -164,6 +168,15 @@ def main():
             log["missed_waypoints"] = f"unreadable: {e}"
     log["mission_end_sim_t"] = now_s(nav)
     flush()
+    if args.save_map:
+        import subprocess
+        for _ in range(30):                      # let the mapper integrate the last scans
+            rclpy.spin_once(nav, timeout_sec=0.1)
+        r = subprocess.run(["ros2", "run", "nav2_map_server", "map_saver_cli", "-f", args.save_map, "--ros-args", "-p", "use_sim_time:=true",
+                            "-p", "save_map_timeout:=15.0", "-p", "free_thresh_default:=0.25", "-p", "occupied_thresh_default:=0.65"],
+                           capture_output=True, text=True, timeout=60)
+        log.update(map_saver_exit=r.returncode, map_saver_tail=(r.stdout + r.stderr)[-300:])
+        flush()
     nav.destroy_node()
     rclpy.shutdown()
     missed = log.get("missed_waypoints")
