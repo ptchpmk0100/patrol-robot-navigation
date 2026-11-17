@@ -8,6 +8,8 @@ Writes a JSON-lines run record:
   contact  contact events from every contact sensor: sim time and the entities involved, at most one per entity pair
            per 0.05 s of sim time. Note: the Gazebo contact sensor on the chassis also reports the ground as a contact
            partner while the robot stands on it, so the evaluator counts only contacts with obstacles, never "ground".
+  command  every velocity command that reaches the simulator (Gazebo topic /cmd_vel): sim time of the latest pose row,
+           linear x and angular z. This is the command log a replay check needs (phase 2).
   harness  once at the end: row counts, wall seconds, stalls
 The recorder listens to Gazebo transport only. It does not import rclpy and has no ROS publisher or service.
 usage: recorder.py --world NAME --seed N --out FILE
@@ -24,12 +26,13 @@ args = ap.parse_args()
 from gz.transport13 import Node
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.msgs10.contacts_pb2 import Contacts
+from gz.msgs10.twist_pb2 import Twist
 
 if os.path.exists(args.out):
     sys.exit(f"recorder: {args.out} exists; refusing to overwrite")
 f = open(args.out, "x")
 lock = threading.Lock()
-state = {"t": 0.0, "poses": 0, "contacts": 0, "stop": False}
+state = {"t": 0.0, "poses": 0, "contacts": 0, "commands": 0, "stop": False}
 last_contact = {}
 wall0 = time.time()
 
@@ -75,6 +78,13 @@ def on_contacts(msg):
                  "collisions": [a, b]})
 
 
+def on_command(msg):
+    with lock:
+        state["commands"] += 1
+        put({"type": "command", "t": round(state["t"], 6), "wall": round(time.time() - wall0, 4),
+             "linear": round(msg.linear.x, 6), "angular": round(msg.angular.z, 6)})
+
+
 node = Node()
 subscribed = set()
 
@@ -88,6 +98,8 @@ def discover():
             node.subscribe(Pose_V, topic, on_pose)
         elif topic.endswith("/contact"):
             node.subscribe(Contacts, topic, on_contacts)
+        elif topic == "/cmd_vel":
+            node.subscribe(Twist, topic, on_command)
         else:
             continue
         subscribed.add(topic)
@@ -103,6 +115,6 @@ while not state["stop"]:
     discover()
     time.sleep(0.5)
 with lock:
-    put({"type": "harness", "pose_rows": state["poses"], "contact_events": state["contacts"],
+    put({"type": "harness", "pose_rows": state["poses"], "contact_events": state["contacts"], "commands": state["commands"],
          "wall_s": round(time.time() - wall0, 2), "stalls": 0, "aborted": False})
     f.close()

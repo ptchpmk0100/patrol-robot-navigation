@@ -76,3 +76,7 @@ check-skeleton:
 .PHONY: check-evaluator
 check-evaluator: setup
 	.venv/bin/python -m pytest tests/test_patrol_eval.py -q
+
+.PHONY: check-patrol-fixed
+check-patrol-fixed:
+	bash tools/run_patrol_check.sh

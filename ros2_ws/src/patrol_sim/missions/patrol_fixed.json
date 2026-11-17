@@ -1,0 +1,143 @@
+{
+ "schema": 1,
+ "world": "patrol_fixed",
+ "seed": 42,
+ "start_pose": [
+  -6.5,
+  -3.5,
+  0.0
+ ],
+ "robot": {
+  "name": "patrol_bot",
+  "half_length": 0.5,
+  "half_width": 0.3
+ },
+ "checkpoints": [
+  {
+   "id": "cp1",
+   "position": [
+    -6.5,
+    3.0
+   ],
+   "radius": 0.5,
+   "inspect_s": 2.0,
+   "optional": false
+  },
+  {
+   "id": "cp2",
+   "position": [
+    0.0,
+    -3.0
+   ],
+   "radius": 0.5,
+   "inspect_s": 2.0,
+   "optional": false
+  },
+  {
+   "id": "cp3",
+   "position": [
+    6.0,
+    3.0
+   ],
+   "radius": 0.5,
+   "inspect_s": 2.0,
+   "optional": false
+  }
+ ],
+ "dock": {
+  "position": [
+   -6.5,
+   -3.5
+  ],
+  "radius": 0.5
+ },
+ "obstacles": [
+  {
+   "name": "wall_n",
+   "pose": [
+    0.0,
+    5.1,
+    0.0
+   ],
+   "size": [
+    16.4,
+    0.2
+   ]
+  },
+  {
+   "name": "wall_s",
+   "pose": [
+    0.0,
+    -5.1,
+    0.0
+   ],
+   "size": [
+    16.4,
+    0.2
+   ]
+  },
+  {
+   "name": "wall_w",
+   "pose": [
+    -8.1,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.2,
+    10.0
+   ]
+  },
+  {
+   "name": "wall_e",
+   "pose": [
+    8.1,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.2,
+    10.0
+   ]
+  },
+  {
+   "name": "part1",
+   "pose": [
+    -2.5,
+    -2.0,
+    0.0
+   ],
+   "size": [
+    0.2,
+    6.0
+   ]
+  },
+  {
+   "name": "part2",
+   "pose": [
+    2.5,
+    2.0,
+    0.0
+   ],
+   "size": [
+    0.2,
+    6.0
+   ]
+  },
+  {
+   "name": "box1",
+   "pose": [
+    -5.0,
+    0.5,
+    0.0
+   ],
+   "size": [
+    0.8,
+    0.8
+   ]
+  }
+ ],
+ "fault_script": null,
+ "stack": "nav2_baseline",
+ "time_limit_s": 600.0
+}
