@@ -70,7 +70,9 @@ for s in seeds:
     su, runs = t["summary"], t["runs"]
     ok = [r for r in runs if r["status"] == "passed"]
     cpu = [r["cpu"] for r in runs if r.get("cpu") and r["cpu"].get("mission_sim_s")]
-    ms = lambda name, hz_key: med([1000 * r["cpu_s"].get(name, 0.0) / (r["mission_sim_s"] * r[hz_key]) for r in cpu])      # noqa: E731
+    # /proc truncates process names to 15 characters ("controller_serv"), so match by prefix
+    by = lambda r, name: sum(v for k, v in r["cpu_s"].items() if name.startswith(k) or k.startswith(name))                  # noqa: E731
+    ms = lambda name, hz_key: med([1000 * by(r, name) / (r["mission_sim_s"] * r[hz_key]) for r in cpu])                      # noqa: E731
     worlds.append({"seed": s, "passed": su["passed"], "failed": su["failed"], "failed_start": su["failed_start"], "aborted": su["aborted"],
                    "pass_rate": su["pass_rate"], "scenario_pass": su["scenario_pass"],
                    "mission_time_moving_median": su["mission_time_moving"]["median"] if su["mission_time_moving"] else None,
@@ -80,7 +82,7 @@ for s in seeds:
                    "path_ratio_median": su["path_ratio"]["median"] if su["path_ratio"] else None,
                    "collisions_total": su["collisions_total"],
                    "controller_ms_per_cycle": ms("controller_server", "controller_hz"), "planner_ms_per_cycle": ms("planner_server", "planner_hz"),
-                   "amcl_ms_per_scan": med([1000 * r["cpu_s"].get("amcl", 0.0) / (r["mission_sim_s"] * 10.0) for r in cpu])})
+                   "amcl_ms_per_scan": med([1000 * by(r, "amcl") / (r["mission_sim_s"] * 10.0) for r in cpu])})
 allrows = [r for s in seeds for r in results[s]["runs"]]
 done = [w for w in worlds if w["pass_rate"] is not None]
 total = {"worlds": len(worlds), "repeats": args.repeats, "runs": len(allrows),
