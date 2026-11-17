@@ -80,3 +80,7 @@ check-evaluator: setup
 .PHONY: check-patrol-fixed
 check-patrol-fixed:
 	bash tools/run_patrol_check.sh
+
+.PHONY: check-campaign
+check-campaign:
+	bash tools/run_campaign_check.sh

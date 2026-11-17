@@ -1,0 +1,7 @@
+{
+ "name": "patrol_fixed",
+ "mission": "ros2_ws/src/patrol_sim/missions/patrol_fixed.json",
+ "repeats": 5,
+ "cap_s": 420,
+ "command": ["python3", "tools/check_patrol_fixed.py", "--run-dir", "{run_dir}"]
+}

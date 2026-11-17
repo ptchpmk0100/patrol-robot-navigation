@@ -21,6 +21,7 @@ from patrol_eval import evaluate  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--cap-s", type=float, default=360.0, help="wall-clock cap for the whole run")
+ap.add_argument("--run-dir", help="use this existing empty folder as the run folder (the campaign runner passes one per run)")
 ap.add_argument("--mission", default=str(ROOT / "ros2_ws/src/patrol_sim/missions/patrol_fixed.json"))
 args = ap.parse_args()
 spec = json.loads(Path(args.mission).read_text())
@@ -33,8 +34,13 @@ def fail(msg):
 
 
 run_id = f"patrol-fixed-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
-run_dir = ROOT / "outputs" / "runs" / run_id
-run_dir.mkdir(parents=True, exist_ok=False)
+if args.run_dir:
+    run_dir = Path(args.run_dir).resolve()
+    if any(f for f in run_dir.iterdir() if f.name != "campaign_run.log"):
+        sys.exit(f"check-patrol-fixed: run folder {run_dir} is not empty; refusing to overwrite")
+else:
+    run_dir = ROOT / "outputs" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
 env = dict(os.environ, GZ_PARTITION=run_id, ROS_DOMAIN_ID=str(100 + os.getpid() % 100))
 log = open(run_dir / "launch.log", "w")
 launch = subprocess.Popen(["ros2", "launch", "patrol_sim", "patrol_fixed.launch.py", f"run_dir:={run_dir}",
