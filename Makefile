@@ -84,3 +84,7 @@ check-patrol-fixed:
 .PHONY: check-campaign
 check-campaign:
 	bash tools/run_campaign_check.sh
+
+.PHONY: check-worlds
+check-worlds: setup
+	.venv/bin/python tools/check_worlds.py
