@@ -186,3 +186,13 @@ def test_command_line_prints_the_verdict_and_exit_code_follows_pass(tmp_path):
     bad = write_record(tmp_path / "run_record2.jsonl", patrol(), contacts=[(3.0, "box")])
     no = subprocess.run([sys.executable, "-m", "patrol_eval", str(sp), str(bad)], capture_output=True, text=True, env=env)
     assert no.returncode == 1 and json.loads(no.stdout)["collisions"] == 1
+
+
+def test_mission_time_moving_leaves_out_an_idle_hold_before_the_first_motion(run):
+    idle = dwell((0.0, 0.0), 5.0)                      # 5 s standing at the dock before the mission starts
+    v = run(idle + patrol())
+    w = run(patrol())
+    assert v["mission_time"] == pytest.approx(w["mission_time"] + 5.0, abs=0.05)
+    assert v["mission_time_moving"] == pytest.approx(w["mission_time_moving"], abs=0.05)
+    assert v["mission_time_moving"] == pytest.approx(8.3, abs=0.2)
+    assert run([(0.0, 0.0, 0.0)] * 50)["mission_time_moving"] is None

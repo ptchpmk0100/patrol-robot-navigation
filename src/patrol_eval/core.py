@@ -8,6 +8,8 @@ Definitions (also the contract the later tickets rely on):
 - dock reached: the first row inside the dock radius at or after the completion of the last visited checkpoint.
 - collision: a contact event between the robot and an entity that is neither "ground" nor the robot itself;
   events separated by less than 0.2 s with the same partner are one collision.
+- mission_time_moving: dock time minus the time of the first row 0.05 m away from the first pose. It leaves out start-up and
+  any idle hold before the robot moves, and needs nothing from the stack (mission_time counts from the first pose row).
 - clearance: smallest gap between the robot footprint rectangle and any static obstacle rectangle over the run.
 """
 import json, math
@@ -15,6 +17,7 @@ import json, math
 SCHEMA = 1
 COLLISION_GAP_S = 0.2
 MOVED_M = 0.1
+MOTION_START_M = 0.05    # first row this far from the first pose = the robot has started to move
 WORLDS = {}     # world name -> function(spec) -> list of obstacles; the world generator registers itself here
 
 
@@ -139,6 +142,8 @@ def evaluate(spec, record_path):
             break
     t0 = bot[0][0] if bot else 0.0
     mission_time = None if dock_time is None else dock_time - t0
+    t_move = next((b[0] for b in bot if math.dist(bot[0][1:3], b[1:3]) >= MOTION_START_M), None)
+    mission_time_moving = None if dock_time is None or t_move is None else dock_time - t_move
     if dock_time is None:
         if not failed_start:
             reasons.append("dock_not_reached")
@@ -179,6 +184,6 @@ def evaluate(spec, record_path):
     return {"schema": SCHEMA, "pass": not reasons, "reasons": reasons, "failed_start": failed_start,
             "truncated": truncated, "aborted": aborted, "checkpoints": cps, "visited_order": visited_order,
             "in_order": in_order, "skipped": skipped, "dock_reached": dock_time is not None, "dock_time": dock_time,
-            "mission_time": mission_time, "time_limit_s": spec["time_limit_s"], "collisions": episodes,
+            "mission_time": mission_time, "mission_time_moving": mission_time_moving, "time_limit_s": spec["time_limit_s"], "collisions": episodes,
             "collided_with": sorted(partners), "min_clearance": best, "path_length": path_length,
             "record_rows": len(bot)}
