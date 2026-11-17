@@ -20,3 +20,8 @@ docs/industrial-courier-prd.md
 docs/industrial-feasibility.md
 docs/warehouse-feasibility.md
 docs/industrial-tickets/
+
+# ROS 2 workspace build output
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/

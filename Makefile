@@ -68,3 +68,7 @@ check-regressions: setup
 include acceptance/targets.mk
 include acceptance/industrial_targets.mk
 include acceptance/generated_benchmark_targets.mk
+
+.PHONY: check-skeleton
+check-skeleton:
+	bash tools/run_skeleton_check.sh
