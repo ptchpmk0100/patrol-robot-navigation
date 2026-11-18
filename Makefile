@@ -110,3 +110,10 @@ check-dynamic:
 
 check-estop:
 	bash tools/run_estop_check.sh
+
+.PHONY: check-showcase demo-video
+check-showcase:
+	bash tools/run_demo_video.sh --no-video
+
+demo-video:
+	bash tools/run_demo_video.sh
