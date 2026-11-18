@@ -3,7 +3,7 @@
 recorder: Gazebo transport only, no ROS, never part of the stack under test. Time is the simulation clock (gz topic /clock).
 usage: scenario_driver.py --scenario scenario.json --out applied.json
 """
-import argparse, json, math, sys, threading, time
+import argparse, json, math, signal, sys, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--scenario", required=True)
@@ -110,6 +110,16 @@ def on_pose(msg):
 
 node.subscribe(Clock, "/clock", on_clock)
 node.subscribe(Pose_V, f"/world/{sc['world']}/dynamic_pose/info", on_pose)
+
+
+def _stop(signum, frame):
+    raise KeyboardInterrupt                       # both signals end the loop through the same path, so the result file is always written
+
+
+# A process started in the background by a non-interactive shell inherits "ignore SIGINT", and Python then keeps it ignored: the launch
+# system's shutdown signal did nothing, the driver was killed after 5 s and wrote no result (estop: "obstacle never appeared").
+signal.signal(signal.SIGINT, _stop)
+signal.signal(signal.SIGTERM, _stop)
 last = -1.0
 prev_t = None
 walk = {}

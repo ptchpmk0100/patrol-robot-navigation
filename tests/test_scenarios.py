@@ -178,7 +178,7 @@ class Node:
             self.subs["/clock"](c)
             time.sleep(0.01)
         time.sleep(0.2)
-        os.kill(os.getpid(), signal.SIGINT)
+        os.kill(os.getpid(), getattr(signal, os.environ.get("STUB_SIGNAL", "SIGINT")))
 
     def request(self, service, req, req_cls, rep_cls, timeout):
         self.log.write(json.dumps([req.name, req.position.x, req.position.y]) + "\\n")
@@ -188,17 +188,18 @@ class Node:
 }
 
 
-def _run_driver(tmp_path, scenario, robot_xy):
-    import os, pathlib, subprocess, sys
+def _run_driver(tmp_path, scenario, robot_xy, sig="SIGINT", ignore_sigint=False):
+    import os, pathlib, signal, subprocess, sys
     root = pathlib.Path(__file__).resolve().parents[1]
     for rel, text in STUB_GZ.items():
         f = tmp_path / "stub" / rel
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text)
     (tmp_path / "scenario.json").write_text(json.dumps(scenario))
-    env = {**os.environ, "PYTHONPATH": str(tmp_path / "stub"), "STUB_LOG": str(tmp_path / "calls.jsonl"), "ROBOT_XY": robot_xy}
+    env = {**os.environ, "PYTHONPATH": str(tmp_path / "stub"), "STUB_LOG": str(tmp_path / "calls.jsonl"), "ROBOT_XY": robot_xy, "STUB_SIGNAL": sig}
     r = subprocess.run([sys.executable, str(root / "ros2_ws/src/patrol_sim/scripts/scenario_driver.py"), "--scenario", str(tmp_path / "scenario.json"),
-                        "--out", str(tmp_path / "applied.json")], env=env, capture_output=True, text=True, timeout=60)
+                        "--out", str(tmp_path / "applied.json")], env=env, capture_output=True, text=True, timeout=60,
+                       preexec_fn=(lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)) if ignore_sigint else None)
     calls = [json.loads(l) for l in (tmp_path / "calls.jsonl").read_text().splitlines()]
     return r, json.loads((tmp_path / "applied.json").read_text()), calls
 
@@ -220,3 +221,12 @@ def test_the_driver_holds_a_mover_still_while_the_robot_is_close(tmp_path):
     r, applied, calls = _run_driver(tmp_path, {"world": "w", "movers": [{**MOVER, "route": [[0.0, 0.0], [0.0, 10.0]]}], "blocks": []}, "0.0,0.5")
     assert "Traceback" not in r.stderr, r.stderr[-600:]
     assert applied["yielded_s"]["mover0"] > 5.0
+
+
+@pytest.mark.parametrize("sig", ["SIGINT", "SIGTERM"])
+def test_the_driver_writes_its_result_even_when_started_with_sigint_ignored(tmp_path, sig):
+    # a background job of a non-interactive shell ignores SIGINT, and ros2 launch stops its nodes with SIGINT, then SIGTERM after 5 s:
+    # the driver used to die without writing scenario_applied.json (the estop check then read "the obstacle never appeared")
+    r, applied, calls = _run_driver(tmp_path, {"world": "w", "movers": [MOVER], "blocks": []}, "20.0,20.0", sig=sig, ignore_sigint=True)
+    assert "Traceback" not in r.stderr.replace("KeyboardInterrupt", ""), r.stderr[-600:]
+    assert applied["moved_m"]["mover0"] > 8.0
