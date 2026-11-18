@@ -21,7 +21,7 @@ from patrol_worlds.route import room_stops  # noqa: E402
 MAP_OVERLAP_THRESHOLD = 0.85
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--seeds", default="1,2,3")
+ap.add_argument("--seeds", default="1,2,3,4")
 ap.add_argument("--cap-s", type=float, default=700.0, help="wall-clock cap per seed")
 ap.add_argument("--threshold", type=float, default=MAP_OVERLAP_THRESHOLD)
 args = ap.parse_args()
