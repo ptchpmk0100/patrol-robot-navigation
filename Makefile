@@ -96,3 +96,11 @@ check-mapping:
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
+
+.PHONY: check-benchmark-dev
+check-benchmark-dev:
+	bash tools/run_benchmark_dev.sh
+
+.PHONY: check-faults
+check-faults:
+	bash tools/run_faults_check.sh

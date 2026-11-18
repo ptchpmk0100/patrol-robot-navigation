@@ -21,11 +21,26 @@ ap.add_argument("--corridor-width", type=float, default=g.DEFAULTS["corridor_wid
 ap.add_argument("--clutter", type=float, default=g.DEFAULTS["clutter_density"])
 ap.add_argument("--moving", type=int, default=g.DEFAULTS["moving"])
 ap.add_argument("--mode", default="amcl")
+ap.add_argument("--time-limit", type=float, help="mission time limit in simulation seconds (default: the world's, 600)")
+ap.add_argument("--showcase", action="store_true", help="run on the hand-built showcase floor instead of a generated world")
+ap.add_argument("--video", action="store_true", help="record the spectator camera (showcase only) into DIR/frames")
+ap.add_argument("--scenario", help="JSON file with a dynamic scenario for patrol_worlds.scenarios.apply_scenario")
+ap.add_argument("--mutant", choices=["ignore_obstacles"], help="broken stack for the fault check: empty map, fixed localization (mode nav2)")
 ap.add_argument("--launch-arg", action="append", default=[], help="extra launch argument NAME:=VALUE (e.g. fault_script:=...)")
 args = ap.parse_args()
 run_dir = Path(args.run_dir).resolve()
-world = g.generate(args.seed, args.corridor_width, args.clutter, args.moving)
-d = g.write_world(world, run_dir)
+if args.showcase:
+    from patrol_worlds import showcase  # noqa: E402
+    d = showcase.write_world(run_dir)
+else:
+    d = g.write_world(g.generate(args.seed, args.corridor_width, args.clutter, args.moving), run_dir)
+if args.time_limit:
+    m = json.loads((d / "mission.json").read_text())
+    m["time_limit_s"] = args.time_limit
+    (d / "mission.json").write_text(json.dumps(m, indent=1, sort_keys=True) + "\n")
+if args.scenario:
+    from patrol_worlds.scenarios import apply_scenario  # noqa: E402
+    apply_scenario(d, json.loads(Path(args.scenario).read_text()))
 spec = json.loads((d / "mission.json").read_text())
 sx, sy = spec["start_pose"][:2]
 start = {**spec, "start_pose": [0.0, 0.0, 0.0], "dock": {**spec["dock"], "position": [0.0, 0.0]},
@@ -35,11 +50,19 @@ ymap = (d / "map.yaml").read_text()          # the world's own true map with the
 (d / "map_start_frame.yaml").write_text("".join(
     f"origin: [{round(float(l.split('[')[1].split(',')[0]) - sx, 3)}, {round(float(l.split(',')[1]) - sy, 3)}, 0.0]\n" if l.startswith("origin") else l + "\n"
     for l in ymap.splitlines()))
+if args.mutant:                              # empty map of the same size: the planner sees no obstacle at all
+    w, h = map(int, (d / "map.pgm").read_bytes().split(b"\n", 3)[1].split())
+    (d / "map_blank.pgm").write_bytes(f"P5\n{w} {h}\n255\n".encode() + bytes([254]) * (w * h))
+    (d / "map_start_frame.yaml").write_text((d / "map_start_frame.yaml").read_text().replace("image: map.pgm", "image: map_blank.pgm"))
+    args.mode = "nav2"
+    start = json.loads((d / "mission_start_frame.json").read_text())
 tag = f"{os.getpid()}-{args.seed}"
 env = dict(os.environ, GZ_PARTITION=f"w-{tag}", ROS_DOMAIN_ID=str(1 + (os.getpid() * 7 + args.seed) % 200))
 log = open(d.parent / "launch.log", "w")
 cmd = ["ros2", "launch", "patrol_sim", "patrol_world.launch.py", f"world_dir:={d}", f"run_dir:={run_dir}", f"mode:={args.mode}",
        f"mission:={d / 'mission_start_frame.json'}", f"map_yaml:={d / 'map_start_frame.yaml'}", f"seed:={args.seed}", *args.launch_arg]
+if args.video:
+    cmd += ["world_file:=world_video.sdf", f"video_dir:={run_dir / 'frames'}"]
 launch = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
 # CPU time per process of the stack (user + system seconds), sampled from /proc once a second; the last value seen per pid is kept

@@ -7,6 +7,7 @@ mode:=nav2   the Nav2 baseline patrol of ticket 16 on the world's own saved map 
 The ground-truth recorder listens to Gazebo only. The launch shuts everything down when the mission or route node exits.
 """
 import json
+from pathlib import Path
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, EmitEvent, ExecuteProcess, OpaqueFunction, RegisterEventHandler, SetEnvironmentVariable
@@ -37,17 +38,28 @@ def _build(context):
     def nav2(pkg, exe, name, remap=()):
         return Node(package=pkg, executable=exe, name=name, output="screen", parameters=[params, sim], remappings=list(remap))
 
+    faults = LaunchConfiguration("fault_script").perform(context)
+    bridge_cfg = f"{share}/config/{'bridge_fault.yaml' if faults else 'bridge.yaml'}"
+    scan_out = "/scan_raw" if faults else "/scan"       # in fault runs the proxy sits between the sensors and the stack
     actions = [
-        ExecuteProcess(cmd=["gz", "sim", "-s", "-r", "--headless-rendering", "-v", "1", "--seed", seed, f"{world_dir}/world.sdf"], output="screen"),
+        ExecuteProcess(cmd=["gz", "sim", "-s", "-r", "--headless-rendering", "-v", "1", "--seed", seed, f"{world_dir}/{LaunchConfiguration('world_file').perform(context)}"], output="screen"),
         Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",
-             parameters=[{"config_file": f"{share}/config/bridge.yaml", "use_sim_time": True}]),
+             parameters=[{"config_file": bridge_cfg, "use_sim_time": True}]),
         ExecuteProcess(cmd=["python3", f"{lib}/recorder.py", "--world", mission["world"], "--seed", seed, "--out", f"{run_dir}/run_record.jsonl"],
                        output="screen"),
         Node(package="tf2_ros", executable="static_transform_publisher", name="base_to_lidar", output="screen",
              arguments=["--z", "0.35", "--frame-id", "base_link", "--child-frame-id", "lidar_link"], parameters=[sim]),
         Node(package="pointcloud_to_laserscan", executable="pointcloud_to_laserscan_node", name="pointcloud_to_laserscan", output="screen",
-             parameters=[params, sim], remappings=[("cloud_in", "/points"), ("scan", "/scan")]),
+             parameters=[params, sim], remappings=[("cloud_in", "/points"), ("scan", scan_out)]),
     ]
+    if Path(f"{world_dir}/scenario.json").exists():       # dynamic scenario: harness-side driver moves the obstacles (Gazebo transport only)
+        actions.append(ExecuteProcess(cmd=["python3", f"{lib}/scenario_driver.py", "--scenario", f"{world_dir}/scenario.json",
+                                           "--out", f"{run_dir}/scenario_applied.json"], output="screen"))
+    video_dir = LaunchConfiguration("video_dir").perform(context)
+    if video_dir:                                           # demo video: a spectator camera in the world, frames saved as PNG (ticket 25)
+        actions.append(ExecuteProcess(cmd=["python3", f"{lib}/video_recorder.py", "--topic", "/spectator/image", "--out", video_dir], output="screen"))
+    if faults:
+        actions.append(ExecuteProcess(cmd=["python3", f"{lib}/fault_proxy.py", "--faults", faults, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     if mode in ("nav2",):
         actions.append(Node(package="patrol_sim", executable="odom_tf.py", name="odom_tf", output="screen"))
     else:                    # slam and amcl: the wheel-IMU EKF publishes odom -> base_link
@@ -125,6 +137,9 @@ def generate_launch_description():
         DeclareLaunchArgument("seed", default_value="42"),
         DeclareLaunchArgument("mission", default_value="", description="override of world_dir/mission.json"),
         DeclareLaunchArgument("map_yaml", default_value="", description="override of world_dir/map.yaml (mapping runs: map in the start frame)"),
+        DeclareLaunchArgument("world_file", default_value="world.sdf", description="SDF file inside world_dir (world_video.sdf adds a camera)"),
+        DeclareLaunchArgument("video_dir", default_value="", description="if set, record the spectator camera into this new folder"),
+        DeclareLaunchArgument("fault_script", default_value="", description="fault runs: JSON fault script for the fault proxy (ticket 22)"),
         DeclareLaunchArgument("hold_file", default_value="", description="nav2 mode: mission waits for this file to exist"),
         SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", PathJoinSubstitution([share, "models"])),
         OpaqueFunction(function=_build),
