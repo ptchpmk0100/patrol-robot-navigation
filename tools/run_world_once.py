@@ -63,7 +63,7 @@ log = open(d.parent / "launch.log", "w")
 cmd = ["ros2", "launch", "patrol_sim", "patrol_world.launch.py", f"world_dir:={d}", f"run_dir:={run_dir}", f"mode:={args.mode}",
        f"mission:={d / 'mission_start_frame.json'}", f"map_yaml:={d / 'map_start_frame.yaml'}", f"seed:={args.seed}", *args.launch_arg]
 if args.video:
-    cmd += ["world_file:=world_video.sdf", f"video_dir:={run_dir / 'frames'}"]
+    cmd += ["world_file:=world_video.sdf", f"video_dir:={run_dir / 'frames'}", f"chase_dir:={run_dir / 'frames_chase'}", f"overlay_log:={run_dir / 'overlay.jsonl'}"]
 launch = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
 # CPU time per process of the stack (user + system seconds), sampled from /proc once a second; the last value seen per pid is kept

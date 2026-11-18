@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Demo video v1 (ticket 25): the Nav2 baseline patrols the hand-built showcase floor; a spectator camera in the world records the run.
+"""Demo video v2 (tickets 25, F2): the Nav2 baseline patrols the factory showcase floor; an oblique spectator camera and a chase camera on the
+robot record the run, and what the robot senses and plans (LiDAR scan, planned path, trail, checkpoints, status) is drawn onto the frames.
 
-  python3 tools/make_demo_video.py              patrol with the camera, then ffmpeg the frames into outputs/demo/<time>/patrol.mp4
+  python3 tools/make_demo_video.py              patrol with the cameras, overlay, then ffmpeg into outputs/demo/<time>/patrol.mp4
   python3 tools/make_demo_video.py --no-video   only the patrol (proof that the floor loads headless and the baseline completes on it)
 
 Both modes judge the run with the independent evaluator (patrol_eval) on the ground-truth record and exit 0 only if the verdict is a pass
-(and, with video, the mp4 exists). The showcase floor is for the demo only; it is never part of the benchmark numbers.
+(and, with video, the frames show a lit scene in which something moves, the overlay is visible, and the mp4 exists). The showcase floor is
+for the demo only; it is never part of the benchmark numbers. The third-party meshes come from tools/fetch_showcase_assets.py.
 """
 import argparse, json, subprocess, sys, time
 from pathlib import Path
@@ -13,51 +15,70 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from patrol_eval import evaluate  # noqa: E402
+from patrol_worlds import demo  # noqa: E402
 from patrol_worlds.showcase import check_frames  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--no-video", action="store_true")
 ap.add_argument("--cap-s", type=float, default=900.0)
 ap.add_argument("--seed", type=int, default=1)
-ap.add_argument("--fps", type=int, default=15, help="playback rate; the camera records 15 frames per simulated second (real time at 15)")
+ap.add_argument("--from", dest="from_dir", help="re-render the overlay of an existing demo folder (its run/ is only read) into a new folder, without simulating")
+ap.add_argument("--fps", type=int, default=15, help="playback rate; the cameras record 15 frames per simulated second (real time at 15)")
 args = ap.parse_args()
 out = ROOT / "outputs" / "demo" / time.strftime("%Y%m%d-%H%M%S")
 out.mkdir(parents=True)
-cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--showcase", "--seed", str(args.seed), "--run-dir", str(out / "run"), "--cap-s", str(args.cap_s)]
+run = Path(args.from_dir).resolve() / "run" if args.from_dir else out / "run"
+cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--showcase", "--seed", str(args.seed), "--run-dir", str(run), "--cap-s", str(args.cap_s)]
 if not args.no_video:
     cmd.append("--video")
-print("make_demo_video:", " ".join(cmd), flush=True)
-(out / "run").mkdir()
-rc = subprocess.run(cmd).returncode
-print(f"make_demo_video: run_world_once exit {rc}")
+if args.from_dir:
+    rc = 0
+    print(f"make_demo_video: re-rendering the overlay of {run}", flush=True)
+else:
+    print("make_demo_video:", " ".join(cmd), flush=True)
+    run.mkdir()
+    rc = subprocess.run(cmd).returncode
+    print(f"make_demo_video: run_world_once exit {rc}")
 fails = []
 if rc != 0:
     fails.append(f"the stack did not finish the mission (run_world_once exit {rc})")
-spec = json.loads((out / "run" / "showcase" / "mission.json").read_text())
-rec = out / "run" / "run_record.jsonl"
+spec = json.loads((run / "showcase" / "mission.json").read_text())
+rec = run / "run_record.jsonl"
+verdict = None
 if rec.exists():
-    v = evaluate(spec, str(rec))
-    (out / "verdict.json").write_text(json.dumps(v, indent=1, default=str) + "\n")
-    print(f"make_demo_video: verdict pass={v['pass']} reasons={v['reasons']} mission_time={v.get('mission_time')} "
-          f"collisions={v.get('collisions')} min_clearance={v.get('min_clearance')}")
-    if not v["pass"]:
-        fails.append(f"evaluator verdict is not a pass: {v['reasons']}")
+    verdict = evaluate(spec, str(rec))
+    (out / "verdict.json").write_text(json.dumps(verdict, indent=1, default=str) + "\n")
+    print(f"make_demo_video: verdict pass={verdict['pass']} reasons={verdict['reasons']} mission_time={verdict.get('mission_time')} "
+          f"collisions={verdict.get('collisions')} min_clearance={verdict.get('min_clearance')}")
+    if not verdict["pass"]:
+        fails.append(f"evaluator verdict is not a pass: {verdict['reasons']}")
 else:
     fails.append("no run record")
 if not args.no_video:
-    frames = out / "run" / "frames"
+    frames = run / "frames"
+    chase = run / "frames_chase"
     n = len(list(frames.glob("frame_*.png"))) if frames.exists() else 0
-    print(f"make_demo_video: {n} frames")
+    nc = len(list(chase.glob("frame_*.png"))) if chase.exists() else 0
+    print(f"make_demo_video: {n} camera frames, {nc} chase frames")
     bad = check_frames(frames.glob("frame_*.png"), min_frames=100) if n else ["no frames"]
+    bad += [f"chase camera: {b}" for b in (check_frames(chase.glob("frame_*.png"), min_frames=100) if nc else ["no frames"])]
     fails.extend(f"frames: {b}" for b in bad)
-    if not bad:
+    if not bad and verdict is not None:
+        note = f"Independent evaluator: {'PASS' if verdict['pass'] else 'FAIL'}, {verdict['collisions']} collisions"
+        count, samples = demo.render(run, spec, out / "overlay", final_note=note)
+        cover = [demo.overlay_coverage(a, b) for a, b in samples]
+        print(f"make_demo_video: overlay drawn on {count} frames, changed pixels per sample {[round(c, 4) for c in cover]}")
+        if sum(c > 0.003 for c in cover) < len(cover) * 0.6:
+            fails.append(f"the overlay is hardly visible in the frames (changed pixels {[round(c, 4) for c in cover]})")
+        fails.extend(f"final frames: {b}" for b in check_frames((out / "overlay").glob("frame_*.png"), min_frames=100))
         mp4 = out / "patrol.mp4"
-        ff = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(args.fps), "-i", str(frames / "frame_%06d.png"),
-                             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", str(mp4)])
-        if ff.returncode != 0 or not mp4.exists() or mp4.stat().st_size < 10_000:
-            fails.append("ffmpeg did not produce a video")
-        else:
-            print(f"make_demo_video: {mp4} ({mp4.stat().st_size / 1e6:.1f} MB, {n / args.fps:.0f} s)")
+        if not fails:
+            ff = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(args.fps), "-i", str(out / "overlay" / "frame_%06d.png"),
+                                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", str(mp4)])
+            if ff.returncode != 0 or not mp4.exists() or mp4.stat().st_size < 10_000:
+                fails.append("ffmpeg did not produce a video")
+            else:
+                print(f"make_demo_video: {mp4} ({mp4.stat().st_size / 1e6:.1f} MB, {count / args.fps:.0f} s)")
 print(f"make_demo_video: folder {out}")
 if fails:
     for f in fails:

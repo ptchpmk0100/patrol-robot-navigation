@@ -19,6 +19,7 @@ from gz.msgs10.image_pb2 import Image as GzImage
 from gz.transport13 import Node
 
 state = {"n": 0, "kept": 0, "t_first": None, "t_last": None}
+stamps = open(out / "frames.jsonl", "w")          # one line per saved frame: its simulation time (the overlay is drawn from the logs at that time)
 lock = threading.Lock()
 
 
@@ -31,6 +32,8 @@ def on_image(msg):
         state["t_first"] = state["t_first"] if state["t_first"] is not None else t
         state["t_last"] = t
         Image.frombytes("RGB", (msg.width, msg.height), bytes(msg.data)).save(out / f"frame_{state['kept']:06d}.png", compress_level=1)
+        stamps.write(f'{{"i": {state["kept"]}, "t": {t:.4f}}}\n')
+        stamps.flush()
         state["kept"] += 1
 
 
