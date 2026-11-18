@@ -134,3 +134,89 @@ def test_the_driver_script_uses_the_same_mover_logic_as_the_tested_module():
     for name in ("mover_position", "new_walker", "step_mover"):
         assert fn(drv, name) == fn(mod, name), name
     assert "HOLD_S = " + str(HOLD_S) in drv.read_text()
+
+
+STUB_GZ = {
+    "gz/__init__.py": "",
+    "gz/msgs10/__init__.py": "",
+    "gz/msgs10/boolean_pb2.py": "class Boolean:\n    def __init__(self, data=False):\n        self.data = data\n",
+    "gz/msgs10/clock_pb2.py": "class _T:\n    sec = 0\n    nsec = 0\nclass Clock:\n    def __init__(self):\n        self.sim = _T()\n",
+    "gz/msgs10/pose_pb2.py": ("class _V:\n    x = y = z = w = 0.0\n"
+                              "class Pose:\n    def __init__(self):\n        self.name = ''\n        self.position = _V()\n        self.orientation = _V()\n"),
+    "gz/msgs10/pose_v_pb2.py": "class _S:\n    sec = 0\n    nsec = 0\nclass _H:\n    def __init__(self):\n        self.stamp = _S()\nclass Pose_V:\n    def __init__(self):\n        self.header = _H()\n        self.pose = []\n",
+    "gz/transport13.py": '''import json, os, signal, threading, time
+from gz.msgs10.boolean_pb2 import Boolean
+from gz.msgs10.clock_pb2 import Clock
+from gz.msgs10.pose_pb2 import Pose
+from gz.msgs10.pose_v_pb2 import Pose_V
+
+
+class Node:
+    """Stand-in for Gazebo transport: a clock that runs 20 s of simulated time, a robot standing at ROBOT_XY, set_pose calls logged."""
+    def __init__(self):
+        self.subs = {}
+        self.log = open(os.environ["STUB_LOG"], "w")
+        self.started = False
+
+    def subscribe(self, cls, topic, cb):
+        self.subs[topic] = cb
+        if len(self.subs) == 2 and not self.started:
+            self.started = True
+            threading.Thread(target=self._feed, daemon=True).start()
+
+    def _feed(self):
+        x, y = [float(v) for v in os.environ["ROBOT_XY"].split(",")]
+        for i in range(1, 401):
+            p = Pose()
+            p.name, p.position.x, p.position.y, p.orientation.w = "patrol_bot", x, y, 1.0
+            pv = Pose_V()
+            pv.header.stamp.sec, pv.header.stamp.nsec = divmod(i * 50_000_000, 1_000_000_000)
+            pv.pose = [p]
+            self.subs[[t for t in self.subs if "clock" not in t][0]](pv)
+            c = Clock()
+            c.sim.sec, c.sim.nsec = divmod(i * 50_000_000, 1_000_000_000)
+            self.subs["/clock"](c)
+            time.sleep(0.01)
+        time.sleep(0.2)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    def request(self, service, req, req_cls, rep_cls, timeout):
+        self.log.write(json.dumps([req.name, req.position.x, req.position.y]) + "\\n")
+        self.log.flush()
+        return True, Boolean(True)
+''',
+}
+
+
+def _run_driver(tmp_path, scenario, robot_xy):
+    import os, pathlib, subprocess, sys
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for rel, text in STUB_GZ.items():
+        f = tmp_path / "stub" / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    (tmp_path / "scenario.json").write_text(json.dumps(scenario))
+    env = {**os.environ, "PYTHONPATH": str(tmp_path / "stub"), "STUB_LOG": str(tmp_path / "calls.jsonl"), "ROBOT_XY": robot_xy}
+    r = subprocess.run([sys.executable, str(root / "ros2_ws/src/patrol_sim/scripts/scenario_driver.py"), "--scenario", str(tmp_path / "scenario.json"),
+                        "--out", str(tmp_path / "applied.json")], env=env, capture_output=True, text=True, timeout=60)
+    calls = [json.loads(l) for l in (tmp_path / "calls.jsonl").read_text().splitlines()]
+    return r, json.loads((tmp_path / "applied.json").read_text()), calls
+
+
+MOVER = {"name": "mover0", "route": [[0.0, 5.0], [0.0, -5.0]], "speed": 1.0, "z": 0.9}
+
+
+def test_the_driver_runs_its_main_loop_and_the_movers_actually_walk(tmp_path):
+    # tickets 23/26b: a NameError on the first loop pass killed the driver in every movers run and nobody saw it, because the mover then
+    # simply stood still and the robot "passed". Run the real script against a stand-in for Gazebo transport and look at what it does.
+    r, applied, calls = _run_driver(tmp_path, {"world": "w", "movers": [MOVER], "blocks": []}, "20.0,20.0")
+    assert "Traceback" not in r.stderr, r.stderr[-600:]
+    assert applied["moved_m"]["mover0"] > 8.0, applied
+    ys = [c[2] for c in calls if c[0] == "mover0"]
+    assert len(ys) > 50 and max(ys) - min(ys) > 8.0
+
+
+def test_the_driver_holds_a_mover_still_while_the_robot_is_close(tmp_path):
+    r, applied, calls = _run_driver(tmp_path, {"world": "w", "movers": [{**MOVER, "route": [[0.0, 0.0], [0.0, 10.0]]}], "blocks": []}, "0.0,0.5")
+    assert "Traceback" not in r.stderr, r.stderr[-600:]
+    assert applied["yielded_s"]["mover0"] > 5.0

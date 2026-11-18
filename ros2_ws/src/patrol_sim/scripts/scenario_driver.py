@@ -113,6 +113,7 @@ node.subscribe(Pose_V, f"/world/{sc['world']}/dynamic_pose/info", on_pose)
 last = -1.0
 prev_t = None
 walk = {}
+moved = {}
 t_start = None
 try:
     while True:
@@ -126,12 +127,14 @@ try:
             t_start = t
         dt = t - prev_t if prev_t is not None else 0.0
         prev_t = t
+        with lock:
+            robot = dict(state["robot"]) if state["robot"] else None      # read before the movers use it (it was read after: NameError in every run)
         for m in sc["movers"]:
             st = walk.setdefault(m["name"], new_walker(m))
+            before = list(st["pos"])
             x, y = step_mover(st, m, [robot["x"], robot["y"]] if robot else None, dt)
+            moved[m["name"]] = moved.get(m["name"], 0.0) + math.dist(before, [x, y])
             set_pose(m["name"], x, y, m["z"])
-        with lock:
-            robot = dict(state["robot"]) if state["robot"] else None
         for b in sc["blocks"]:
             if b["name"] in state["placed"] or t - t_start < b["t"]:
                 continue
@@ -149,5 +152,5 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "placed": state["placed"], "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
+    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "placed": state["placed"], "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
               open(args.out, "w"))
