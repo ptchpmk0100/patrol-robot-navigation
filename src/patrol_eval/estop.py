@@ -9,6 +9,8 @@ Distance = path length travelled between the trigger and that instant. The pass 
 """
 import math
 
+import numpy as np
+
 STILL_SPEED = 0.02
 STILL_WINDOW_S = 1.0
 HALT_SPEED = 0.05
@@ -54,3 +56,38 @@ def measure_stop(poses, trigger_t):
     if i is None:
         return {**out, "error": "the robot did not come to a standstill"}
     return {**out, "stop_distance_m": path_to(i), "stop_time_s": after[i][0] - trigger_t, "standstill_t": after[i][0], "standstill_xy": [after[i][1], after[i][2]]}
+
+
+def min_clearance_to_box(poses, centre, size, robot_half):
+    """Smallest distance between the robot's footprint and an axis-aligned box over a trajectory. poses: [(x, y, yaw)];
+    centre, size: of the box; robot_half: (half length, half width) of the robot. 0.0 means touching or overlapping."""
+    hl, hw = robot_half
+    step = 0.02
+    n_l, n_w = max(2, round(2 * hl / step) + 1), max(2, round(2 * hw / step) + 1)
+    xs, ys = np.linspace(-hl, hl, n_l), np.linspace(-hw, hw, n_w)
+    edge = np.concatenate([np.stack([xs, np.full_like(xs, -hw)], 1), np.stack([xs, np.full_like(xs, hw)], 1),
+                           np.stack([np.full_like(ys, -hl), ys], 1), np.stack([np.full_like(ys, hl), ys], 1)])
+    cx, cy = centre
+    hx, hy = size[0] / 2, size[1] / 2
+    best = math.inf
+    for x, y, yaw in poses:
+        c, s = math.cos(yaw), math.sin(yaw)
+        px = x + c * edge[:, 0] - s * edge[:, 1]
+        py = y + s * edge[:, 0] + c * edge[:, 1]
+        dx = np.maximum(np.abs(px - cx) - hx, 0.0)
+        dy = np.maximum(np.abs(py - cy) - hy, 0.0)
+        best = min(best, float(np.hypot(dx, dy).min()))
+        if best == 0.0:
+            return 0.0
+    return best
+
+
+def clearances(t, x, y, yaw, trigger_t, halt_t, centre, size, robot_half):
+    """(clearance at the first halt, smallest clearance from the trigger to the end of the record) between the robot's footprint and the
+    obstacle that appeared. The first is the braking margin; the second also covers the avoidance manoeuvre after the stop."""
+    t = np.asarray(t, float)
+    poses = list(zip(np.asarray(x, float), np.asarray(y, float), np.asarray(yaw, float)))
+    i = int(np.abs(t - halt_t).argmin())
+    at_halt = min_clearance_to_box([poses[i]], centre, size, robot_half)
+    after = [p for p, ts in zip(poses, t) if ts >= trigger_t]
+    return at_halt, min_clearance_to_box(after, centre, size, robot_half)
