@@ -24,7 +24,7 @@ WALL_T = 0.2
 WALL_H = 2.0
 MIN_GAP = 1.1            # free gap between furniture, and between furniture and a wall (robot is 1.0 x 0.6 m)
 APRON = 1.5              # no furniture within this distance of a doorway centre
-ROBOT = {"name": "patrol_bot", "half_length": 0.5, "half_width": 0.3}
+ROBOT = {"name": "patrol_bot", "half_length": 0.5, "half_width": 0.39}      # 1.0 m body, 0.6 m wide, wheels stick out to y = +-0.39
 MAP_RES = 0.05
 INFLATE = 0.45           # connectivity radius: between the half width (0.3 m) and the circumscribed radius (0.58 m) of the footprint
 MAX_ATTEMPTS = 30
