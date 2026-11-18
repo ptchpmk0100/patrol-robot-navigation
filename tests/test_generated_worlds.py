@@ -135,12 +135,14 @@ def test_clutter_density_changes_the_amount_of_furniture():
     assert furniture(1.0) > furniture(0.5)
 
 
-def test_moving_obstacles_are_listed_in_the_spec_with_a_route_in_the_corridor():
+def test_moving_obstacles_are_listed_in_the_spec_with_a_route_across_the_corridor():
     assert g.generate(9)["moving_obstacles"] == []
     w = g.generate(9, moving=3)
     assert len(w["moving_obstacles"]) == 3 and g.spec(w)["difficulty"]["moving"] == 3
+    half = w["corridor_width"] / 2 - 0.3            # a mover (0.5 m wide) crosses the hall from one side to the other, inside the walls
     for m in w["moving_obstacles"]:
-        assert all(p[1] == 0.0 for p in m["route"]) and m["speed"] > 0
+        (x0, y0), (x1, y1) = m["route"]
+        assert x0 == x1 and y0 == pytest.approx(-half) and y1 == pytest.approx(half) and m["speed"] > 0
 
 
 def test_difficulty_values_outside_the_range_are_refused():

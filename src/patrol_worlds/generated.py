@@ -218,10 +218,11 @@ def _try(seed, attempt, corridor_width, clutter_density, moving, n_checkpoints):
     if not all(connected(occ, origin, MAP_RES, pts)):
         return None
     movers = []
+    half = round(cw / 2 - 0.3, 3)                      # a mover (0.5 m wide) walks across the hall, wall to wall, and back
     for i in range(moving):
         a = round(rng.uniform(xmin + 3.0, xmax - 5.0), 2)
         movers.append({"name": f"mover{i}", "kind": rng.choice(["person", "cart"]), "size": [0.5, 0.5],
-                       "route": [[a, 0.0], [round(a + rng.uniform(3.0, 5.0), 2), 0.0]], "speed": 0.4})
+                       "route": [[a, -half], [a, half]], "speed": 0.4})
     world.update(checkpoints=order, moving_obstacles=movers)
     return world
 

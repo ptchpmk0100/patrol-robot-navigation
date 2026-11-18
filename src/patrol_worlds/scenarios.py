@@ -5,8 +5,10 @@ apply_scenario() edits a written world folder in place: it adds kinematic models
 the blocker waits below the floor until its time), writes scenario.json for the scenario driver (ros2_ws/src/patrol_sim/scripts/
 scenario_driver.py, which moves the models through Gazebo's set_pose service) and adds "events" to mission.json for the evaluator
 (a block event lets the evaluator decide which checkpoints became unreachable).
-Kinds: {"kind": "movers"} uses the world's own moving_obstacles list (generate(..., moving=K)); a mover freezes while the robot is within
-           1.3 m of it (centre to centre), so a collision means the robot drove into a standing person or cart, not the other way round;
+Kinds: {"kind": "movers"} uses the world's own moving_obstacles list (generate(..., moving=K)); each walks back and forth across the hall.
+           A mover freezes while the robot is within 1.3 m of it (centre to centre), so a collision means the robot drove into a standing
+           person or cart, not the other way round; one that has been in a waiting robot's way for HOLD_S seconds steps aside to the end of
+           its route (the first version froze for good and made both sides wait for ever: ticket 23, full run);
        {"kind": "block", "t": 25.0, "x": ..., "size": [0.4, 2.0], "min_robot_distance": 2.5} places a blocker across the corridor at x at
            sim time t, or as soon as the robot is at least min_robot_distance away from it (never on top of the robot);
        {"kind": "appear_ahead", "t": 20.0, "gap_m": 1.0, "min_speed": 0.5, "size": [0.4, 0.8]} (emergency stop): after sim time t, as soon
@@ -20,6 +22,7 @@ from pathlib import Path
 MOVER_H = 1.7
 YIELD_IN_M = 1.3     # a mover stops walking when the robot's centre is closer than this (a person who sees a robot coming does not walk into it)
 YIELD_OUT_M = 1.6    # and walks on again when the robot is farther than this
+HOLD_S = 4.0          # a mover that has stood in front of a waiting robot this long steps aside (to the end of its route)
 HIDDEN_Z = -5.0
 
 
@@ -76,3 +79,37 @@ def mover_position(route, speed, t):
             return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
         s -= L
     return list(route[-1])
+
+
+def new_walker(m):
+    return {"tau": 0.0, "frozen": False, "pos": list(m["route"][0]), "frozen_s": 0.0, "hold_s": 0.0, "retreat": None}
+
+
+def step_mover(st, m, robot, dt):
+    """One time step of a mover: walks its route, stops while the robot is close, and steps aside to the end of its route that is
+    farther from the robot when the robot has had to wait for HOLD_S seconds (a person standing in the way of a waiting robot moves)."""
+    route, v = m["route"], m["speed"]
+    if robot:
+        d = math.dist(robot, st["pos"])
+        if not st["frozen"] and d < m.get("yield_in", 1.3):
+            st["frozen"] = True
+        elif st["frozen"] and d > m.get("yield_out", 1.6):
+            st["frozen"], st["hold_s"], st["retreat"] = False, 0.0, None
+    if not st["frozen"]:
+        st["tau"] += dt                                      # walking time only advances while the mover is not yielding
+        st["pos"] = mover_position(route, v, st["tau"])
+        return st["pos"]
+    st["frozen_s"] += dt
+    st["hold_s"] += dt
+    ends = [route[0], route[-1]]
+    if st["retreat"] is None and st["hold_s"] > HOLD_S and robot and min(math.dist(st["pos"], e) for e in ends) > 0.05:
+        st["retreat"] = list(max(ends, key=lambda e: math.dist(robot, e)))        # in the way, not yet aside: go to the far end
+    if st["retreat"] is not None:
+        left = math.dist(st["pos"], st["retreat"])
+        if left <= v * dt:
+            st["pos"] = list(st["retreat"])
+            st["tau"] = 0.0 if st["retreat"] == list(route[0]) else sum(math.dist(a, b) for a, b in zip(route, route[1:])) / v
+            st["retreat"] = None
+        else:
+            st["pos"] = [st["pos"][0] + (st["retreat"][0] - st["pos"][0]) * v * dt / left, st["pos"][1] + (st["retreat"][1] - st["pos"][1]) * v * dt / left]
+    return st["pos"]

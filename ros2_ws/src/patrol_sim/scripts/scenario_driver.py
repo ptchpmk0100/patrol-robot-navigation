@@ -33,6 +33,43 @@ def mover_position(route, speed, t):
     return list(route[-1])
 
 
+HOLD_S = 4.0
+
+
+def new_walker(m):
+    return {"tau": 0.0, "frozen": False, "pos": list(m["route"][0]), "frozen_s": 0.0, "hold_s": 0.0, "retreat": None}
+
+
+def step_mover(st, m, robot, dt):
+    """One time step of a mover: walks its route, stops while the robot is close, and steps aside to the end of its route that is
+    farther from the robot when the robot has had to wait for HOLD_S seconds (a person standing in the way of a waiting robot moves)."""
+    route, v = m["route"], m["speed"]
+    if robot:
+        d = math.dist(robot, st["pos"])
+        if not st["frozen"] and d < m.get("yield_in", 1.3):
+            st["frozen"] = True
+        elif st["frozen"] and d > m.get("yield_out", 1.6):
+            st["frozen"], st["hold_s"], st["retreat"] = False, 0.0, None
+    if not st["frozen"]:
+        st["tau"] += dt                                      # walking time only advances while the mover is not yielding
+        st["pos"] = mover_position(route, v, st["tau"])
+        return st["pos"]
+    st["frozen_s"] += dt
+    st["hold_s"] += dt
+    ends = [route[0], route[-1]]
+    if st["retreat"] is None and st["hold_s"] > HOLD_S and robot and min(math.dist(st["pos"], e) for e in ends) > 0.05:
+        st["retreat"] = list(max(ends, key=lambda e: math.dist(robot, e)))        # in the way, not yet aside: go to the far end
+    if st["retreat"] is not None:
+        left = math.dist(st["pos"], st["retreat"])
+        if left <= v * dt:
+            st["pos"] = list(st["retreat"])
+            st["tau"] = 0.0 if st["retreat"] == list(route[0]) else sum(math.dist(a, b) for a, b in zip(route, route[1:])) / v
+            st["retreat"] = None
+        else:
+            st["pos"] = [st["pos"][0] + (st["retreat"][0] - st["pos"][0]) * v * dt / left, st["pos"][1] + (st["retreat"][1] - st["pos"][1]) * v * dt / left]
+    return st["pos"]
+
+
 node = Node()
 state = {"t": None, "placed": {}, "requests": 0, "failed": 0, "first_t": None, "robot": None, "trigger": {}}
 lock = threading.Lock()
@@ -90,19 +127,8 @@ try:
         dt = t - prev_t if prev_t is not None else 0.0
         prev_t = t
         for m in sc["movers"]:
-            st = walk.setdefault(m["name"], {"tau": 0.0, "frozen": False, "pos": m["route"][0], "frozen_s": 0.0})
-            if robot:
-                d = math.dist((robot["x"], robot["y"]), st["pos"])
-                if not st["frozen"] and d < m.get("yield_in", 1.3):
-                    st["frozen"] = True
-                elif st["frozen"] and d > m.get("yield_out", 1.6):
-                    st["frozen"] = False
-            if st["frozen"]:
-                st["frozen_s"] += dt
-            else:
-                st["tau"] += dt                                  # walking time only advances while the mover is not yielding
-            x, y = mover_position(m["route"], m["speed"], st["tau"])
-            st["pos"] = [x, y]
+            st = walk.setdefault(m["name"], new_walker(m))
+            x, y = step_mover(st, m, [robot["x"], robot["y"]] if robot else None, dt)
             set_pose(m["name"], x, y, m["z"])
         with lock:
             robot = dict(state["robot"]) if state["robot"] else None
