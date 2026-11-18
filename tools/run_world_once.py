@@ -4,7 +4,8 @@ campaign runner and the benchmarks (tickets 21 onwards). Judging is not done her
 
 usage: run_world_once.py --seed N --run-dir DIR [--cap-s 420] [--corridor-width W --clutter D --moving K]
 Writes into DIR: the world files (gen_s<N>/), run_record.jsonl, stack_log.json, estimate.jsonl, launch.log, cpu.json (CPU seconds per
-stack process and the sim seconds of the mission). Exit 0 if the stack reports a finished mission without missed waypoints.
+stack process and the sim seconds of the mission). Exit 0 if the stack ended the mission by itself with a result (missed waypoints are the evaluator's business: the follower
+reports SUCCEEDED even when it skips, and a blocked corridor makes some checkpoints unreachable).
 """
 import argparse, json, os, signal, subprocess, sys, threading, time
 from pathlib import Path
@@ -117,6 +118,7 @@ stack = json.loads(sl.read_text()) if sl.exists() else {}
 start_t, end_t = stack.get("mission_start_sim_t"), stack.get("mission_end_sim_t")
 (run_dir / "cpu.json").write_text(json.dumps({"cpu_s": cpu, "mission_sim_s": None if start_t is None or end_t is None else end_t - start_t,
                                               "wall_s": round(time.time() - t0, 1), "controller_hz": 20.0, "planner_hz": 1.0}) + "\n")
-ok = stack.get("result") == "TaskResult.SUCCEEDED" and stack.get("missed_waypoints") == [] and not capped
+# the mission ended by itself with a result; skipped waypoints are judged by the evaluator (a blocked corridor leaves some unreachable)
+ok = stack.get("result") == "TaskResult.SUCCEEDED" and not capped
 print(f"run_world_once seed {args.seed}: result {stack.get('result')} missed {stack.get('missed_waypoints')} capped {capped}")
 sys.exit(0 if ok else 1)

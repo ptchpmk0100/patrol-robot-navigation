@@ -14,6 +14,8 @@ Definitions (also the contract the later tickets rely on):
 """
 import json, math
 
+from . import metrics
+
 SCHEMA = 1
 COLLISION_GAP_S = 0.2
 MOVED_M = 0.1
@@ -94,6 +96,25 @@ def _gap(a, b):
     return best
 
 
+def _unreachable_after_events(spec, bot, done_at):
+    """Checkpoints (and the dock) that a "block" event of the spec made unreachable: no collision-free path on the grid from where the
+    robot was when the block appeared. Only checkpoints not visited before the event are considered."""
+    unreachable, dock_gone = set(), False
+    for ev in spec.get("events", []):
+        if ev["type"] != "block" or not bot:
+            continue
+        here = next((b[1:3] for b in bot if b[0] >= ev["t"]), bot[-1][1:3])
+        blocked_spec = {**spec, "obstacles": list(_obstacles(spec)) + [{"name": "blocker", "pose": ev["pose"], "size": ev["size"]}]}
+        grid, (x0, y0) = metrics._grid(blocked_spec)
+        cell = lambda p: (int((p[0] - x0) / metrics.GRID_RES), int((p[1] - y0) / metrics.GRID_RES))     # noqa: E731
+        for cp in spec["checkpoints"]:
+            if (cp["id"] not in done_at or done_at[cp["id"]] > ev["t"]) and metrics._astar(grid, cell(here), cell(cp["position"])) is None:
+                unreachable.add(cp["id"])
+        if metrics._astar(grid, cell(here), cell(spec["dock"]["position"])) is None:
+            dock_gone = True
+    return unreachable, dock_gone
+
+
 def evaluate(spec, record_path):
     name = spec["robot"]["name"]
     hl, hw = spec["robot"]["half_length"], spec["robot"]["half_width"]
@@ -126,8 +147,10 @@ def evaluate(spec, record_path):
     visited_order = sorted(done_at, key=done_at.get)
     spec_order = [c["id"] for c in spec["checkpoints"] if c["id"] in done_at]
     in_order = visited_order == spec_order
-    skipped = [{"id": c["id"], "reason": "not_visited"} for c in spec["checkpoints"] if c["id"] not in done_at]
-    if any(not c.get("optional") and c["id"] not in done_at for c in spec["checkpoints"]):
+    unreachable, dock_unreachable = _unreachable_after_events(spec, bot, done_at)
+    skipped = [{"id": c["id"], "reason": "unreachable" if c["id"] in unreachable else "not_visited"}
+               for c in spec["checkpoints"] if c["id"] not in done_at]
+    if any(not c.get("optional") and c["id"] not in done_at and c["id"] not in unreachable for c in spec["checkpoints"]):
         reasons.append("checkpoint_not_visited")
     if not in_order:
         reasons.append("out_of_order")
@@ -145,7 +168,7 @@ def evaluate(spec, record_path):
     t_move = next((b[0] for b in bot if math.dist(bot[0][1:3], b[1:3]) >= MOTION_START_M), None)
     mission_time_moving = None if dock_time is None or t_move is None else dock_time - t_move
     if dock_time is None:
-        if not failed_start:
+        if not failed_start and not dock_unreachable:
             reasons.append("dock_not_reached")
     if (mission_time is not None and mission_time > spec["time_limit_s"]) or \
        (dock_time is None and bot and bot[-1][0] - t0 >= spec["time_limit_s"]):
@@ -183,7 +206,7 @@ def evaluate(spec, record_path):
 
     return {"schema": SCHEMA, "pass": not reasons, "reasons": reasons, "failed_start": failed_start,
             "truncated": truncated, "aborted": aborted, "checkpoints": cps, "visited_order": visited_order,
-            "in_order": in_order, "skipped": skipped, "dock_reached": dock_time is not None, "dock_time": dock_time,
+            "in_order": in_order, "skipped": skipped, "unreachable": sorted(unreachable), "dock_unreachable": dock_unreachable, "dock_reached": dock_time is not None, "dock_time": dock_time,
             "mission_time": mission_time, "mission_time_moving": mission_time_moving, "time_limit_s": spec["time_limit_s"], "collisions": episodes,
             "collided_with": sorted(partners), "min_clearance": best, "path_length": path_length,
             "record_rows": len(bot)}

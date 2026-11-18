@@ -196,3 +196,42 @@ def test_mission_time_moving_leaves_out_an_idle_hold_before_the_first_motion(run
     assert v["mission_time_moving"] == pytest.approx(w["mission_time_moving"], abs=0.05)
     assert v["mission_time_moving"] == pytest.approx(8.3, abs=0.2)
     assert run([(0.0, 0.0, 0.0)] * 50)["mission_time_moving"] is None
+
+
+ROOM = [{"name": "w_w", "pose": [-3.0, 1.5, 0.0], "size": [0.2, 9.4]}, {"name": "w_e", "pose": [8.0, 1.5, 0.0], "size": [0.2, 9.4]},
+        {"name": "w_s", "pose": [2.5, -3.0, 0.0], "size": [11.2, 0.2]}, {"name": "w_n", "pose": [2.5, 6.0, 0.0], "size": [11.2, 0.2]}]
+
+
+def test_a_block_event_makes_the_cut_off_checkpoint_unreachable_not_missed(run):
+    # a wall across y = 1 from x = -1 to 5 appears at t = 1 s, after the robot has left the dock and before it reaches B (above the wall)
+    s = spec(obstacles=ROOM, events=[{"type": "block", "t": 1.0, "pose": [2.5, 1.0, 0.0], "size": [11.0, 0.4]}])
+    poses = [(0.0, 0.0, 0.0)] + leg((0.0, 0.0), (2.0, 0.0)) + dwell((2.0, 0.0), 1.0) + leg((2.0, 0.0), (0.0, 0.0)) + dwell((0.0, 0.0), 1.0)
+    v = run(poses, s)
+    assert v["unreachable"] == ["B"] and v["skipped"] == [{"id": "B", "reason": "unreachable"}]
+    assert v["pass"] is True and v["visited_order"] == ["A"] and v["dock_reached"] is True and v["dock_unreachable"] is False
+
+
+def test_without_the_event_the_same_run_misses_checkpoint_b(run):
+    poses = [(0.0, 0.0, 0.0)] + leg((0.0, 0.0), (2.0, 0.0)) + dwell((2.0, 0.0), 1.0) + leg((2.0, 0.0), (0.0, 0.0)) + dwell((0.0, 0.0), 1.0)
+    v = run(poses)
+    assert "checkpoint_not_visited" in v["reasons"] and v["unreachable"] == []
+
+
+def test_a_checkpoint_visited_before_the_block_is_never_unreachable(run):
+    s = spec(obstacles=ROOM, events=[{"type": "block", "t": 30.0, "pose": [2.5, 1.0, 0.0], "size": [11.0, 0.4]}])
+    v = run(patrol(), s)                                              # A and B are done long before 30 s
+    assert v["unreachable"] == [] and v["pass"] is True
+
+
+def test_a_block_that_still_leaves_a_way_around_does_not_excuse_a_missed_checkpoint(run):
+    s = spec(obstacles=ROOM, events=[{"type": "block", "t": 1.0, "pose": [2.0, 1.0, 0.0], "size": [1.0, 0.4]}])      # a short wall: B is reachable around it
+    poses = [(0.0, 0.0, 0.0)] + leg((0.0, 0.0), (2.0, 0.0)) + dwell((2.0, 0.0), 1.0) + leg((2.0, 0.0), (0.0, 0.0)) + dwell((0.0, 0.0), 1.0)
+    v = run(poses, s)
+    assert v["unreachable"] == [] and "checkpoint_not_visited" in v["reasons"]
+
+
+def test_dock_unreachable_after_a_block_is_recorded_and_not_a_missed_dock(run):
+    s = spec(obstacles=ROOM, events=[{"type": "block", "t": 5.0, "pose": [1.0, 1.5, 0.0], "size": [0.4, 9.0]}])      # a wall between A and the dock
+    poses = [(0.0, 0.0, 0.0)] + leg((0.0, 0.0), (2.0, 0.0)) + dwell((2.0, 0.0), 1.0) + dwell((2.0, 0.0), 3.0)
+    v = run(poses, s)
+    assert v["dock_unreachable"] is True and "dock_not_reached" not in v["reasons"]
