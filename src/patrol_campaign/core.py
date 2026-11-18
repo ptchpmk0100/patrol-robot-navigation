@@ -14,6 +14,8 @@ Run statuses (all but "passed" count as failed runs, none is ever dropped):
 import json, math, os, signal, statistics, subprocess, time
 from pathlib import Path
 
+import numpy as np
+
 from patrol_eval import evaluate, metrics
 
 STATUSES = ("passed", "failed", "failed_start", "aborted")
@@ -237,6 +239,39 @@ def _dist_to_polyline(p, line):
     return best
 
 
+def _dists_to_polyline(points, line, chunk=256):
+    """Same numbers as _dist_to_polyline for every point, vectorised: the plain-Python version cost points x segments steps per call
+    (hours for five 35000-pose tracks)."""
+    pts = np.asarray(points, dtype=float).reshape(-1, 2)
+    ln = np.asarray(line, dtype=float).reshape(-1, 2)
+    if len(ln) < 2:
+        return np.full(len(pts), math.inf)
+    a, d = ln[:-1], ln[1:] - ln[:-1]
+    len2 = (d * d).sum(axis=1)
+    safe = np.where(len2 == 0, 1.0, len2)
+    out = np.empty(len(pts))
+    for i in range(0, len(pts), chunk):
+        q = pts[i:i + chunk, None, :] - a[None, :, :]
+        u = np.clip(np.where(len2 == 0, 0.0, (q * d[None, :, :]).sum(axis=2) / safe), 0.0, 1.0)
+        diff = q - u[:, :, None] * d[None, :, :]
+        out[i:i + chunk] = np.sqrt((diff * diff).sum(axis=2)).min(axis=1)
+    return out
+
+
+def _thin(track, step=0.005):
+    """Keep a pose only when it is at least `step` m from the last kept one (and always the last pose). The pose stream is ~250 Hz and the
+    robot waits at checkpoints, so a 35000-pose track holds only a few thousand distinct points; the path-deviation figures change by
+    less than `step`."""
+    if len(track) < 3:
+        return list(track)
+    kept = [track[0]]
+    for p in track[1:-1]:
+        if math.dist(p, kept[-1]) >= step:
+            kept.append(p)
+    kept.append(track[-1])
+    return kept
+
+
 def spread_report(table, mission):
     """Run-to-run spread over the passed runs: mission time, final pose, path deviation from the reference run.
 
@@ -254,11 +289,11 @@ def spread_report(table, mission):
                          "max_pair_distance_m": max(pairs) if pairs else 0.0}
     dev = []
     if ok:
-        ref = tracks[ok[0]["index"]]
+        ref = _thin(tracks[ok[0]["index"]])
         for r in ok:
-            t = tracks[r["index"]]
-            d = sorted(_dist_to_polyline(p, ref) for p in t)
-            back = max(_dist_to_polyline(p, t) for p in ref) if len(t) > 1 else math.inf
+            t = _thin(tracks[r["index"]])
+            d = sorted(float(x) for x in _dists_to_polyline(t, ref))
+            back = float(_dists_to_polyline(ref, t).max()) if len(t) > 1 else math.inf
             dev.append({"index": r["index"], "median_m": d[len(d) // 2] if d else None, "max_m": d[-1] if d else None,
                         "reverse_max_m": back})
     rep["path_deviation"] = dev
