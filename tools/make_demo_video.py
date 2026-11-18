@@ -63,7 +63,12 @@ if not args.no_video:
     bad = check_frames(frames.glob("frame_*.png"), min_frames=100) if n else ["no frames"]
     bad += [f"chase camera: {b}" for b in (check_frames(chase.glob("frame_*.png"), min_frames=100) if nc else ["no frames"])]
     fails.extend(f"frames: {b}" for b in bad)
-    if not bad and verdict is not None:
+    if not bad:
+        short = demo.stream_shortfall(demo.load_frames(frames), demo.load_frames(chase))
+        print(f"make_demo_video: the chase camera's last frame is {short:.1f} s before the spectator's")
+        if short > 2.0:
+            fails.append(f"the chase camera stream ends {short:.1f} s before the spectator stream (recorder fell behind)")
+    if not bad and not fails and verdict is not None:
         note = f"Independent evaluator: {'PASS' if verdict['pass'] else 'FAIL'}, {verdict['collisions']} collisions"
         count, samples = demo.render(run, spec, out / "overlay", final_note=note)
         cover = [demo.overlay_coverage(a, b) for a, b in samples]

@@ -60,3 +60,23 @@ def test_overlay_coverage_counts_changed_pixels(tmp_path):
             im.putpixel((x, y), (255, 0, 0))
     im.save(b)
     assert demo.overlay_coverage(a, b) == pytest.approx(0.01)
+
+
+def test_a_camera_stream_that_ended_earlier_gives_no_frame_instead_of_a_frozen_one():
+    ts = np.array([0.0, 0.1, 0.2, 0.3])
+    assert demo.nearest_within(ts, 0.22, max_dt=0.2) == 2
+    assert demo.nearest_within(ts, 9.0, max_dt=0.2) is None
+    assert demo.nearest_within(np.array([]), 1.0, max_dt=0.2) is None
+
+
+def test_frames_are_listed_in_time_order_even_if_the_recorder_wrote_them_out_of_order(tmp_path):
+    (tmp_path / "frames.jsonl").write_text('{"i": 1, "t": 0.2}\n{"i": 0, "t": 0.1}\n{"i": 2, "t": 0.3}\n')
+    got = demo.load_frames(tmp_path)
+    assert [round(t, 1) for t, _ in got] == [0.1, 0.2, 0.3] and [p.name for _, p in got] == ["frame_000000.png", "frame_000001.png", "frame_000002.png"]
+
+
+def test_the_streams_of_two_cameras_are_compared_by_their_last_frame():
+    a = [(t, None) for t in (0.0, 10.0, 156.0)]
+    b = [(t, None) for t in (0.0, 10.0, 146.0)]
+    assert demo.stream_shortfall(a, b) == pytest.approx(10.0)
+    assert demo.stream_shortfall(a, a) == 0.0

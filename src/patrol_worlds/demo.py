@@ -42,6 +42,19 @@ def nearest(ts, t):
     return i if abs(ts[i] - t) < abs(t - ts[i - 1]) else i - 1
 
 
+def nearest_within(ts, t, max_dt):
+    """Index of the sample closest to t, or None if there is none within max_dt (a stream that ended earlier gives no frame, not a frozen one)."""
+    if len(ts) == 0:
+        return None
+    i = nearest(ts, t)
+    return i if abs(ts[i] - t) <= max_dt else None
+
+
+def stream_shortfall(reference, other):
+    """Seconds by which the last frame of `other` is earlier than the last frame of `reference` ((time, path) lists)."""
+    return max(0.0, reference[-1][0] - other[-1][0]) if reference and other else float("inf")
+
+
 def latest(items, t, max_age):
     """items: [(time, value)] sorted by time. The newest value not later than t, or None if there is none or it is older than max_age."""
     i = bisect.bisect_right([ts for ts, _ in items], t) - 1
@@ -72,7 +85,7 @@ def chase_pose(x, y, yaw):
 
 def load_frames(folder):
     folder = Path(folder)
-    stamps = [json.loads(l) for l in open(folder / "frames.jsonl")]
+    stamps = sorted((json.loads(l) for l in open(folder / "frames.jsonl")), key=lambda s: s["t"])      # the recorder writes with several threads
     return [(s["t"], folder / f"frame_{s['i']:06d}.png") for s in stamps]
 
 
@@ -122,8 +135,8 @@ def render(run_dir, spec, out_dir, final_note="", pip_width=448):
                          "legend": [((80, 255, 120), "LiDAR scan"), (overlay.CYAN, "Planned path"), (overlay.BLUE, "Trail")]}}
         raw = Image.open(path).convert("RGBA")
         frame = overlay.draw_overlay(raw, cam, scene)
-        if chase:
-            ci = nearest(chase_t, t)
+        ci = nearest_within(chase_t, t, max_dt=0.3) if chase else None
+        if ci is not None:
             cpose = chase_pose(x, y, yaw)
             ccam = overlay.Camera(cpose, showcase.CHASE["hfov"], showcase.CHASE["size"])
             craw = Image.open(chase[ci][1]).convert("RGBA")
