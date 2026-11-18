@@ -46,8 +46,9 @@ def test_the_evaluators_robot_footprint_covers_the_wheels():
 
 def test_nav2_plans_with_the_same_footprint_as_the_evaluator_judges():
     text = NAV2.read_text()
-    prints = re.findall(r'footprint: "(\[\[.*?\]\])"', text)
-    assert len(prints) == 2                                         # local and global costmap
+    # local and global costmap, and the collision monitor's approach polygon (it was left at 0.6 m wide when the costmaps were fixed)
+    prints = re.findall(r'(?:footprint|points): "(\[\[.*?\]\])"', text)
+    assert len(prints) == 3
     for p in prints:
         pts = eval(p)                                               # a literal list of corners
         assert max(abs(y) for _, y in pts) == g.ROBOT["half_width"] and max(abs(x) for x, _ in pts) == g.ROBOT["half_length"]
