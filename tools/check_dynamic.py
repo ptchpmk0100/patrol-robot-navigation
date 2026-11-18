@@ -20,6 +20,7 @@ from patrol_campaign import audit, run_campaign  # noqa: E402
 from patrol_worlds import generated as g  # noqa: E402
 from patrol_worlds.scenarios import apply_scenario  # noqa: E402
 
+MIN_MOVER_TRAVEL_M = 3.0      # each mover walks at least this far in a run, else the scenario did not happen
 ap = argparse.ArgumentParser()
 ap.add_argument("--seeds", type=int, default=10)
 ap.add_argument("--seed-start", type=int, default=200)
@@ -83,6 +84,17 @@ for kind in args.scenarios.split(","):
             r["unreachable"] = v.get("unreachable", [])
             r["dock_unreachable"] = v.get("dock_unreachable", False)
             rows.append(r)
+            if r["status"] != "failed_start":                  # the scenario must really have happened (the movers once stood still in all 50 runs)
+                ap_ = Path(r["run_dir"]) / "scenario_applied.json"
+                applied = json.loads(ap_.read_text()) if ap_.exists() else None
+                if applied is None:
+                    fails.append(f"{name} run {r['index']}: no scenario_applied.json (the scenario driver wrote nothing)")
+                elif kind == "movers":
+                    walked = applied.get("moved_m", {})
+                    if len(walked) < 2 or min(walked.values()) < MIN_MOVER_TRAVEL_M:
+                        fails.append(f"{name} run {r['index']}: the movers did not walk (moved_m {walked}, at least {MIN_MOVER_TRAVEL_M} m each wanted)")
+                elif kind == "block" and "blocker" not in applied.get("placed", {}):
+                    fails.append(f"{name} run {r['index']}: the blocker was never placed")
             if (r.get("collisions") or 0) > 0:
                 fails.append(f"{name} run {r['index']}: {r['collisions']} collision(s) with {v.get('collided_with')}")
             if r["status"] == "aborted" or r["capped"] or "time_limit" in r["reasons"]:
