@@ -1,0 +1,163 @@
+{
+ "schema": 1,
+ "kind": "dynamic_baseline",
+ "seeds": [
+  200,
+  209
+ ],
+ "repeats": 5,
+ "time_limit_s": 300.0,
+ "wall_s": 7041,
+ "scenarios": {
+  "movers": {
+   "runs": 50,
+   "completed": 50,
+   "failed_start": 0,
+   "aborted": 0,
+   "failed": 0,
+   "collisions_total": 0,
+   "runs_with_unreachable_checkpoints": 0,
+   "runs_with_unreachable_dock": 0,
+   "mission_time_moving_median": 116.852,
+   "mission_time_moving_worst": 129.12,
+   "min_clearance_worst": 0.11410565125239425,
+   "per_world": [
+    {
+     "seed": 200,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 201,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 202,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 203,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 204,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 205,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 206,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 207,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 208,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 209,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    }
+   ]
+  },
+  "block": {
+   "runs": 50,
+   "completed": 50,
+   "failed_start": 0,
+   "aborted": 0,
+   "failed": 0,
+   "collisions_total": 0,
+   "runs_with_unreachable_checkpoints": 20,
+   "runs_with_unreachable_dock": 0,
+   "mission_time_moving_median": 93.356,
+   "mission_time_moving_worst": 180.792,
+   "min_clearance_worst": 0.022282125172425823,
+   "per_world": [
+    {
+     "seed": 200,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 201,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 202,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 203,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 204,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 205,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 206,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 207,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 208,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    },
+    {
+     "seed": 209,
+     "passed": 5,
+     "failed_start": 0,
+     "aborted": 0
+    }
+   ]
+  }
+ }
+}
