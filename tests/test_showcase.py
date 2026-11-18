@@ -16,12 +16,17 @@ def read_pgm(path):
     return np.frombuffer(parts[3], dtype=np.uint8).reshape(h, w)
 
 
-def test_the_floor_plan_gives_walls_cabinets_and_stairs():
+def test_the_floor_plan_gives_the_factory_zones():
     obs = sc.world()["obstacles"]
-    kinds = {k: sum(o["kind"] == k for o in obs) for k in ("wall", "cabinet", "stairs", "table")}
-    assert kinds["cabinet"] == 4 and kinds["stairs"] == 1 and kinds["table"] == 1 and kinds["wall"] >= 8
-    stairs = next(o for o in obs if o["kind"] == "stairs")
-    assert stairs["size"] == pytest.approx([3.2, 4.0], abs=0.01) and stairs["pose"][0] == pytest.approx(-11 + 18.6 + 1.6, abs=0.01)
+    kinds = {}
+    for o in obs:
+        kinds[o["kind"]] = kinds.get(o["kind"], 0) + 1
+    assert kinds["rack"] == 2 and kinds["machine"] == 1 and kinds["press"] == 1 and kinds["vehicle"] == 1
+    assert kinds["station"] == 2 and kinds["stack"] == 2 and kinds["bench"] == 1 and kinds["fence"] >= 4 and kinds["wall"] >= 4
+    press = next(o for o in obs if o["kind"] == "press")
+    assert press["size"] == pytest.approx([4.0, 2.8], abs=0.01)              # the keep-out: a heavy press, 4 x 2.8 m
+    racks = [o for o in obs if o["kind"] == "rack"]
+    assert all(r["size"] == pytest.approx([7.9, 1.5], abs=0.01) for r in racks)      # three 2.64 m rack bays each
 
 
 def test_plan_pixels_are_covered_exactly_by_the_boxes():
@@ -31,8 +36,6 @@ def test_plan_pixels_are_covered_exactly_by_the_boxes():
     h, w = painted.shape
     covered = np.zeros_like(painted)
     for o in wd["obstacles"]:
-        if o["kind"] == "table":
-            continue
         x0 = round((o["pose"][0] - o["size"][0] / 2 - sc.ORIGIN[0]) / sc.PX)
         x1 = round((o["pose"][0] + o["size"][0] / 2 - sc.ORIGIN[0]) / sc.PX)
         y1 = h - round((o["pose"][1] - o["size"][1] / 2 - sc.ORIGIN[1]) / sc.PX)
@@ -42,34 +45,91 @@ def test_plan_pixels_are_covered_exactly_by_the_boxes():
     assert (covered == painted).all()
 
 
+def _map(d):
+    occ = read_pgm(d / "map.pgm") == 0
+    origin = tuple(float(v) for v in next(l for l in (d / "map.yaml").read_text().splitlines() if l.startswith("origin")).split("[")[1].split("]")[0].split(",")[:2])
+    return occ, origin
+
+
 def test_dock_and_checkpoints_are_connected_on_the_saved_map(tmp_path):
     d = sc.write_world(tmp_path)
     spec = json.loads((d / "mission.json").read_text())
-    occ = read_pgm(d / "map.pgm") == 0
-    origin = tuple(float(v) for v in next(l for l in (d / "map.yaml").read_text().splitlines() if l.startswith("origin")).split("[")[1].split("]")[0].split(",")[:2])
+    occ, origin = _map(d)
     pts = [spec["dock"]["position"]] + [c["position"] for c in spec["checkpoints"]]
     assert all(g.connected(occ, origin, g.MAP_RES, pts))
 
 
-def test_the_map_has_the_round_table_as_a_disc_and_the_stairs_as_keep_out(tmp_path):
+def test_the_patrol_has_wide_clearance_at_every_stop(tmp_path):
     d = sc.write_world(tmp_path)
-    occ = read_pgm(d / "map.pgm") == 0
-    origin = tuple(float(v) for v in next(l for l in (d / "map.yaml").read_text().splitlines() if l.startswith("origin")).split("[")[1].split("]")[0].split(",")[:2])
+    spec = json.loads((d / "mission.json").read_text())
+    occ, origin = _map(d)
     h = occ.shape[0]
-    cell = lambda x, y: (h - 1 - int((y - origin[1]) / g.MAP_RES), int((x - origin[0]) / g.MAP_RES))      # noqa: E731
-    tx, ty = sc.ORIGIN[0] + 11.0, sc.ORIGIN[1] + 7.0
-    assert occ[cell(tx, ty)] and occ[cell(tx + 0.8, ty)] and not occ[cell(tx + 1.0, ty)]          # radius 0.9
-    assert not occ[cell(tx + 0.7, ty + 0.7)] or math.hypot(0.7, 0.7) <= 0.9 + 0.05                   # corner of the square is free
-    assert occ[cell(sc.ORIGIN[0] + 20.0, sc.ORIGIN[1] + 3.0)]                                       # stairs
+    for p in [spec["dock"]["position"]] + [c["position"] for c in spec["checkpoints"]]:
+        r = round(1.0 / g.MAP_RES)                                    # nothing within 1.0 m of a stop
+        ci, cj = h - 1 - int((p[1] - origin[1]) / g.MAP_RES), int((p[0] - origin[0]) / g.MAP_RES)
+        assert not occ[max(ci - r, 0):ci + r + 1, max(cj - r, 0):cj + r + 1].any(), p
 
 
-def test_sdf_has_a_model_per_obstacle_a_cylinder_for_the_table_and_the_robot(tmp_path):
+def test_the_machine_cell_has_a_gate_the_robot_can_pass(tmp_path):
+    d = sc.write_world(tmp_path)
+    occ, origin = _map(d)
+    # a point inside the cell (south of the machine, inside the fence) must be reachable from the aisle outside
+    inside = [sc.ORIGIN[0] + 17.5, sc.ORIGIN[1] + 8.3]
+    outside = [sc.ORIGIN[0] + 17.5, sc.ORIGIN[1] + 5.0]
+    assert all(g.connected(occ, origin, g.MAP_RES, [outside, inside]))
+
+
+def test_sdf_has_a_collision_model_per_obstacle_and_the_robot(tmp_path):
     d = sc.write_world(tmp_path)
     sdf = (d / "world.sdf").read_text()
     wd = sc.world()
     for o in wd["obstacles"]:
         assert f'<model name="{o["name"]}">' in sdf
-    assert "<cylinder><radius>0.9</radius>" in sdf and "model://patrol_bot" in sdf and '<world name="showcase">' in sdf
+    assert '<world name="showcase">' in sdf and '<model name="patrol_bot">' in sdf and "model://patrol_bot" not in sdf
+
+
+def test_every_visual_mesh_sits_inside_an_obstacle_footprint_so_the_scan_matches_the_map():
+    """The LiDAR sees visuals, the map and the evaluator see the plan boxes: a mesh outside every box would be an obstacle the map does not have."""
+    wd = sc.world()
+    boxes = [(o["pose"][0], o["pose"][1], o["size"][0] / 2, o["size"][1] / 2) for o in wd["obstacles"]]
+    for kind_name, (x, y, hx, hy) in sc.mesh_footprints(wd):
+        assert any(abs(x - bx) + hx <= bhx + 0.12 and abs(y - by) + hy <= bhy + 0.12 for bx, by, bhx, bhy in boxes), kind_name
+
+
+def test_the_showcase_robot_only_differs_from_the_benchmark_robot_in_looks_and_a_chase_camera():
+    import re
+    base = (Path(__file__).resolve().parents[1] / "ros2_ws/src/patrol_sim/models/patrol_bot/model.sdf").read_text()
+    show = sc.showcase_robot(base, "1 2 0.16 0 0 0")
+    strip = lambda t: re.sub(r"\s+", " ", re.sub(r'<visual name="[^"]*">.*?</visual>', "", t, flags=re.S))      # noqa: E731
+    camera = re.search(r'<sensor name="chase_camera".*?</sensor>', show, flags=re.S).group(0)
+    assert 'type="camera"' in camera and "chase/image" in camera
+    same = lambda t: strip(t.replace(camera, "")).replace("<pose>1 2 0.16 0 0 0</pose>", "<pose>0 0 0.16 0 0 0</pose>")      # noqa: E731
+    assert same(show) == strip(base)                       # collisions, inertia, sensors, joints, drive plugin: identical
+    assert show.count("<visual") >= 12                     # and a real set of visuals instead of five plain shapes
+
+
+def test_the_robot_visuals_stay_below_the_height_the_lidar_can_hit_on_the_robot():
+    base = (Path(__file__).resolve().parents[1] / "ros2_ws/src/patrol_sim/models/patrol_bot/model.sdf").read_text()
+    for name, top in sc.robot_visual_tops():
+        assert top <= 0.19 + 1e-9 or name.startswith("lidar"), (name, top)       # lidar at +0.35, beams reach the body only above +0.19
+
+
+def test_the_fuel_models_used_are_in_the_manifest_with_an_open_licence():
+    man = json.loads((Path(__file__).resolve().parents[1] / "assets/showcase_assets.json").read_text())["models"]
+    dirs = {m["dir"] for m in man}
+    assert all(m["license"] in ("CC0-1.0", "CC-BY-4.0") for m in man)
+    assert sc.fuel_dirs_used() <= dirs
+
+
+def test_gazebo_accepts_the_generated_worlds(tmp_path):
+    """The parser of Gazebo itself (gz sdf -k) is the judge of the SDF: a pose with three values passed every string test once."""
+    import shutil, subprocess
+    if shutil.which("gz") is None:
+        pytest.skip("gz is not installed")
+    d = sc.write_world(tmp_path)
+    for name in ("world.sdf", "world_video.sdf"):
+        r = subprocess.run(["gz", "sdf", "-k", str(d / name)], capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0 and "Error" not in r.stdout + r.stderr, (name, r.stdout[-600:], r.stderr[-600:])
 
 
 def test_generation_is_deterministic(tmp_path):

@@ -25,3 +25,6 @@ docs/industrial-tickets/
 ros2_ws/build/
 ros2_ws/install/
 ros2_ws/log/
+
+# fetched third-party meshes (tools/fetch_showcase_assets.py)
+ros2_ws/src/patrol_sim/models_fuel/

@@ -1,0 +1,13 @@
+{
+  "source": "Gazebo Fuel (https://fuel.gazebosim.org), organisation OpenRobotics. Only CC0 and CC-BY 4.0 models are used (commercial use and changes allowed); NC and ND models are not.",
+  "models": [
+    {"dir": "Pallet_Rack", "owner": "OpenRobotics", "name": "Pallet_Rack", "version": 1, "license": "CC-BY-4.0", "author": "Cole Biesemeyer", "use": "storage racks"},
+    {"dir": "Forklift", "owner": "OpenRobotics", "name": "Forklift", "version": 1, "license": "CC-BY-4.0", "author": "Cole Biesemeyer", "use": "parked forklift"},
+    {"dir": "Packing_Station", "owner": "OpenRobotics", "name": "Packing_Station", "version": 1, "license": "CC-BY-4.0", "author": "Cole Biesemeyer", "use": "packing stations"},
+    {"dir": "Pallet_Jack", "owner": "OpenRobotics", "name": "Pallet_Jack", "version": 1, "license": "CC-BY-4.0", "author": "Cole Biesemeyer", "use": "pallet jack"},
+    {"dir": "Pallet_Standard", "owner": "OpenRobotics", "name": "Pallet_Standard", "version": 1, "license": "CC-BY-4.0", "author": "Cole Biesemeyer", "use": "pallets"},
+    {"dir": "Euro_pallet", "owner": "OpenRobotics", "name": "Euro pallet", "version": 3, "license": "CC0-1.0", "author": "Gérald Lelong", "use": "pallets"},
+    {"dir": "Cardboard_box", "owner": "OpenRobotics", "name": "Cardboard box", "version": 3, "license": "CC0-1.0", "author": "Nate Koenig", "use": "cargo"},
+    {"dir": "Jersey_Barrier", "owner": "OpenRobotics", "name": "Jersey Barrier", "version": 6, "license": "CC0-1.0", "author": "Cole Biesemeyer", "use": "barriers"}
+  ]
+}
