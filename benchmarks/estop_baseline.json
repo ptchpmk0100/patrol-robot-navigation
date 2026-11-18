@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "kind": "estop_baseline",
+ "seed": 1,
+ "limit_m": 0.5,
+ "limit_s": 3.0,
+ "scenario": {
+  "kind": "appear_ahead",
+  "t": 15.0,
+  "gap_m": 1.0,
+  "min_speed": 0.5,
+  "size": [
+   0.4,
+   0.8
+  ]
+ },
+ "verdict": "fail",
+ "failures": [
+  "run 0: stop distance 0.689 m exceeds 0.5 m",
+  "run 1: stop distance 0.842 m exceeds 0.5 m",
+  "run 1: stop time 7.796 s exceeds 3.0 s",
+  "run 2: stop distance 0.778 m exceeds 0.5 m",
+  "run 3: stop distance 0.929 m exceeds 0.5 m",
+  "run 3: stop time 3.62 s exceeds 3.0 s",
+  "run 4: stop distance 0.938 m exceeds 0.5 m",
+  "run 4: stop time 3.504 s exceeds 3.0 s"
+ ],
+ "stops": [
+  {
+   "trigger_t": 27.164,
+   "trigger_speed": 0.507,
+   "stop_distance_m": 0.689,
+   "stop_time_s": 2.804,
+   "first_halt_distance_m": 0.686,
+   "first_halt_time_s": 2.776,
+   "gap_left_m": 0.307,
+   "collided_with_obstacle": false,
+   "run": 0
+  },
+  {
+   "trigger_t": 42.42,
+   "trigger_speed": 0.538,
+   "stop_distance_m": 0.842,
+   "stop_time_s": 7.796,
+   "first_halt_distance_m": 0.68,
+   "first_halt_time_s": 1.84,
+   "gap_left_m": 0.309,
+   "collided_with_obstacle": false,
+   "run": 1
+  },
+  {
+   "trigger_t": 17.112,
+   "trigger_speed": 0.511,
+   "stop_distance_m": 0.778,
+   "stop_time_s": 2.82,
+   "first_halt_distance_m": 0.775,
+   "first_halt_time_s": 2.792,
+   "gap_left_m": 0.217,
+   "collided_with_obstacle": false,
+   "run": 2
+  },
+  {
+   "trigger_t": 15.036,
+   "trigger_speed": 0.581,
+   "stop_distance_m": 0.929,
+   "stop_time_s": 3.62,
+   "first_halt_distance_m": 0.413,
+   "first_halt_time_s": 0.976,
+   "gap_left_m": 0.176,
+   "collided_with_obstacle": false,
+   "run": 3
+  },
+  {
+   "trigger_t": 15.02,
+   "trigger_speed": 0.579,
+   "stop_distance_m": 0.938,
+   "stop_time_s": 3.504,
+   "first_halt_distance_m": 0.432,
+   "first_halt_time_s": 0.88,
+   "gap_left_m": 0.163,
+   "collided_with_obstacle": false,
+   "run": 4
+  }
+ ],
+ "source_folder": "outputs/estop/20261118-055233"
+}
