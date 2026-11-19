@@ -125,7 +125,7 @@ def _build(context):
                             parameters=[sim]))
     else:                    # mapping: slam_toolbox publishes map -> odom; the map and the mission are in the robot's start frame
         slam = LifecycleNode(package="slam_toolbox", executable="async_slam_toolbox_node", name="slam_toolbox", namespace="",
-                             output="screen", parameters=[f"{share}/config/slam_patrol.yaml", sim, {"use_lifecycle_manager": False}])
+                             output="screen", parameters=[LaunchConfiguration("slam_params").perform(context) or f"{share}/config/slam_patrol.yaml", sim, {"use_lifecycle_manager": False}])
         configure = EmitEvent(event=ChangeState(lifecycle_node_matcher=matches_action(slam), transition_id=Transition.TRANSITION_CONFIGURE))
         activate = RegisterEventHandler(OnStateTransition(
             target_lifecycle_node=slam, start_state="configuring", goal_state="inactive",
@@ -144,6 +144,7 @@ def generate_launch_description():
         DeclareLaunchArgument("mode", default_value="nav2"),
         DeclareLaunchArgument("seed", default_value="42"),
         DeclareLaunchArgument("mission", default_value="", description="override of world_dir/mission.json"),
+        DeclareLaunchArgument("slam_params", default_value="", description="slam mode: slam_toolbox parameter file (default config/slam_patrol.yaml); used by experiments"),
         DeclareLaunchArgument("map_yaml", default_value="", description="override of world_dir/map.yaml (mapping runs: map in the start frame)"),
         DeclareLaunchArgument("world_file", default_value="world.sdf", description="SDF file inside world_dir (world_video.sdf adds a camera)"),
         DeclareLaunchArgument("video_dir", default_value="", description="if set, record the spectator camera into this new folder"),
