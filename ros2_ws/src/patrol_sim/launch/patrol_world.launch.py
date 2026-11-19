@@ -77,6 +77,8 @@ def _build(context):
                    "--hold-file", LaunchConfiguration("hold_file").perform(context)]
     if mode == "slam":
         mission_cmd += ["--save-map", f"{run_dir}/slam_map"]
+        # ticket 47: the transform chain the stack believes (map to odom = SLAM correction, odom to base_link = odometry), for run_dir/pose_log.jsonl
+        actions.append(ExecuteProcess(cmd=["python3", f"{lib}/pose_logger.py", "--out", f"{run_dir}/pose_log.jsonl", "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     lm_extra = []
     if mode == "amcl":       # AMCL joins the lifecycle set, started right after the map server
         names = ["map_server", "amcl", "planner_server", "controller_server", "behavior_server", "velocity_smoother",
