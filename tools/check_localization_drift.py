@@ -21,7 +21,7 @@ FAILED = re.compile(r"\[(\d+\.\d+)\] \[planner_server\]: .*failed to plan from \
 
 
 def true_poses(record: Path):
-    """(wall_start, [(abs_wall_s, x, y)]) of the robot from the run record, world frame."""
+    """[(abs_wall_s, x, y, yaw)] of the robot from the run record, world frame (header wall_start + row wall)."""
     with open(record) as f:
         header = json.loads(f.readline())
         w0 = header["wall_start"]
@@ -31,7 +31,8 @@ def true_poses(record: Path):
                 r = json.loads(line)
                 p = r["poses"].get("patrol_bot")
                 if p:
-                    rows.append((w0 + r["wall"], p[0], p[1]))
+                    qx, qy, qz, qw = p[3:7]
+                    rows.append((w0 + r["wall"], p[0], p[1], math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))))
     rows.sort()
     return rows
 
@@ -76,7 +77,7 @@ def main():
         samples.sort()
         offs = []
         for t, kind, x, y in samples:
-            _, tx, ty = nearest(rows, t)
+            _, tx, ty, _ = nearest(rows, t)
             offs.append((t, kind, math.hypot(x - (tx - sx), y - (ty - sy))))
         worst = max((o for _, _, o in offs), default=0.0)
         over = next(((t, k, o) for t, k, o in offs if o > a.threshold_m), None)
@@ -99,4 +100,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
