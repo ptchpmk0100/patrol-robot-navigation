@@ -101,6 +101,10 @@ check-localization:
 check-benchmark-dev:
 	bash tools/run_benchmark_dev.sh
 
+.PHONY: check-replay
+check-replay:
+	bash tools/run_replay_check.sh
+
 .PHONY: check-faults check-dynamic check-estop
 check-faults:
 	bash tools/run_faults_check.sh
