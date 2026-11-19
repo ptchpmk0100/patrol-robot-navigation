@@ -77,3 +77,12 @@ def test_map_offset_places_the_map_frame_in_the_world(tmp_path):
     path = save(tmp_path, draw(INNER))
     assert score_map(spec, path, map_offset=(10.0, 5.0))["overlap"] > 0.95
     assert score_map(spec, path)["overlap"] < 0.1                  # wrong offset: not the same place
+
+
+def test_a_seed_passes_on_the_median_of_its_maps_not_on_one_map():
+    from patrol_eval.mapscore import seed_verdict
+    assert seed_verdict([0.887, 0.937, 0.818], 0.85) == (0.887, True)          # the seed-2 repeats of 2026-11-19: one low map does not fail it
+    assert seed_verdict([0.832, 0.818, 0.937], 0.85)[1] is False               # two low maps do
+    assert seed_verdict([0.85], 0.85)[1] is True and seed_verdict([0.8499], 0.85)[1] is False
+    assert seed_verdict([0.9, 0.7], 0.85) == (0.8, False)                      # even count: mean of the middle two
+    assert seed_verdict([], 0.85) == (0.0, False)

@@ -139,3 +139,14 @@ def score_map(spec, map_yaml, map_offset=(0.0, 0.0), tol_m=0.15, robot_r=0.55, l
     if tol_m != 0.10:                         # the stricter figure stays visible next to the one that is judged
         out["overlap_at_0.10m"] = score_map(spec, map_yaml, map_offset, 0.10, robot_r, lidar_reach_m)["overlap"]
     return out
+
+
+def seed_verdict(overlaps, threshold):
+    """(median overlap, passes): the maps of one seed pass when their median overlap reaches the threshold. SLAM output varies from run to
+    run, so one map per seed is a coin flip near the threshold; an empty list never passes."""
+    if not overlaps:
+        return 0.0, False
+    xs = sorted(overlaps)
+    n = len(xs)
+    median = xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+    return median, median >= threshold
