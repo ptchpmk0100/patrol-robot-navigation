@@ -35,8 +35,11 @@ def _build(context):
     sim = {"use_sim_time": True}
     x, y, yaw = mission["start_pose"]
 
+    nav_override = LaunchConfiguration("nav_params").perform(context)     # experiments only: keys in this file win over nav2_patrol.yaml
+
     def nav2(pkg, exe, name, remap=()):
-        return Node(package=pkg, executable=exe, name=name, output="screen", parameters=[params, sim], remappings=list(remap))
+        return Node(package=pkg, executable=exe, name=name, output="screen", parameters=[params] + ([nav_override] if nav_override else []) + [sim],
+                    remappings=list(remap))
 
     faults = LaunchConfiguration("fault_script").perform(context)
     bridge_cfg = f"{share}/config/{'bridge_fault.yaml' if faults else 'bridge.yaml'}"
@@ -145,6 +148,7 @@ def generate_launch_description():
         DeclareLaunchArgument("seed", default_value="42"),
         DeclareLaunchArgument("mission", default_value="", description="override of world_dir/mission.json"),
         DeclareLaunchArgument("slam_params", default_value="", description="slam mode: slam_toolbox parameter file (default config/slam_patrol.yaml); used by experiments"),
+        DeclareLaunchArgument("nav_params", default_value="", description="experiments only: a Nav2 parameter file whose keys override config/nav2_patrol.yaml"),
         DeclareLaunchArgument("map_yaml", default_value="", description="override of world_dir/map.yaml (mapping runs: map in the start frame)"),
         DeclareLaunchArgument("world_file", default_value="world.sdf", description="SDF file inside world_dir (world_video.sdf adds a camera)"),
         DeclareLaunchArgument("video_dir", default_value="", description="if set, record the spectator camera into this new folder"),

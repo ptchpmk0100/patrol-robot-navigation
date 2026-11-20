@@ -25,6 +25,8 @@ ap.add_argument("--seeds", default="1,2,3,4")
 ap.add_argument("--repeats", type=int, default=3, help="maps per seed; the overlap that is compared with the threshold is the median of them (SLAM output varies from run to run)")
 ap.add_argument("--cap-s", type=float, default=700.0, help="wall-clock cap per seed")
 ap.add_argument("--threshold", type=float, default=MAP_OVERLAP_THRESHOLD)
+ap.add_argument("--nav-params", default="", help="experiment only: a Nav2 parameter file whose keys override config/nav2_patrol.yaml (recorded in summary.json)")
+ap.add_argument("--plan-log", action="store_true", help="also write rep<k>/gen_s<seed>/overlay.jsonl (scans and the global plan, about 10 MB per run) for the controller diagnosis (ticket 49)")
 ap.add_argument("--slam-params", default="", help="experiment only: a slam_toolbox parameter file instead of config/slam_patrol.yaml (recorded in summary.json)")
 args = ap.parse_args()
 if args.threshold < MAP_OVERLAP_THRESHOLD:
@@ -59,7 +61,9 @@ for seed, rep_i in [(int(s), r) for s in args.seeds.split(",") for r in range(ar
     log = open(d / "launch.log", "w")
     launch = subprocess.Popen(["ros2", "launch", "patrol_sim", "patrol_world.launch.py", f"world_dir:={d}", f"run_dir:={d}", "mode:=slam",
                                f"mission:={d / 'mapping_mission.json'}", f"map_yaml:={d / 'true_map_start_frame.yaml'}",
-                               f"seed:={seed}"] + ([f"slam_params:={Path(args.slam_params).resolve()}"] if args.slam_params else []), env=env, stdout=log, stderr=subprocess.STDOUT,
+                               f"seed:={seed}"] + ([f"slam_params:={Path(args.slam_params).resolve()}"] if args.slam_params else [])
+                              + ([f"nav_params:={Path(args.nav_params).resolve()}"] if args.nav_params else [])
+                              + ([f"overlay_log:={d / 'overlay.jsonl'}"] if args.plan_log else []), env=env, stdout=log, stderr=subprocess.STDOUT,
                               start_new_session=True)
     t0 = time.time()
     while launch.poll() is None and time.time() - t0 < args.cap_s:
@@ -103,7 +107,7 @@ for seed, overlaps in scores.items():
     print(f"seed {seed}: overlaps {[round(o, 3) for o in overlaps]}, median {median:.3f}, minimum {min(overlaps):.3f}", flush=True)
     if not ok:
         fail(f"seed {seed}: the median map overlap {median:.3f} of {len(overlaps)} maps is below the threshold {args.threshold}")
-(out / "summary.json").write_text(json.dumps({"threshold": args.threshold, "repeats": args.repeats, "slam_params": args.slam_params or "config/slam_patrol.yaml", "overlaps": scores, "runs": summary}, indent=1) + "\n")
+(out / "summary.json").write_text(json.dumps({"threshold": args.threshold, "repeats": args.repeats, "slam_params": args.slam_params or "config/slam_patrol.yaml", "nav_params": args.nav_params or "config/nav2_patrol.yaml", "overlaps": scores, "runs": summary}, indent=1) + "\n")
 print(f"check-mapping: folder {out}")
 if fails:
     print(f"check-mapping: {len(fails)} failure(s)")
