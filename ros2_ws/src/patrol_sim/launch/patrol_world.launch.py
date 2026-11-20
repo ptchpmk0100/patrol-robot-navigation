@@ -101,17 +101,18 @@ def _build(context):
             "/controller_server:\n  ros__parameters:\n    FollowPath:\n      rotate_to_heading_angular_vel: 0.5\n      desired_linear_vel: 0.4\n"
             "/velocity_smoother:\n  ros__parameters:\n    max_velocity: [0.45, 0.0, 0.6]\n    min_velocity: [-0.3, 0.0, -0.6]\n")
         override = [ov]
+    experiment = [nav_override] if nav_override else []                   # last, so an experiment file also beats the mapping override above
     map_yaml = LaunchConfiguration("map_yaml").perform(context) or f"{world_dir}/map.yaml"
     actions += [
         Node(package="nav2_map_server", executable="map_server", name="map_server", output="screen",
              parameters=[params, sim, {"yaml_filename": map_yaml}], remappings=[("map", nav_map)]),
         Node(package="nav2_planner", executable="planner_server", name="planner_server", output="screen",
-             parameters=[params, sim, *override], remappings=[("map", nav_map)]),
+             parameters=[params, sim, *override, *experiment], remappings=[("map", nav_map)]),
         Node(package="nav2_controller", executable="controller_server", name="controller_server", output="screen",
-             parameters=[params, sim, *override], remappings=[("cmd_vel", "cmd_vel_nav")]),
+             parameters=[params, sim, *override, *experiment], remappings=[("cmd_vel", "cmd_vel_nav")]),
         nav2("nav2_behaviors", "behavior_server", "behavior_server", remap=[("cmd_vel", "cmd_vel_nav")]),
         Node(package="nav2_velocity_smoother", executable="velocity_smoother", name="velocity_smoother", output="screen",
-             parameters=[params, sim, *override], remappings=[("cmd_vel", "cmd_vel_nav"), ("cmd_vel_smoothed", "cmd_vel_smoothed")]),
+             parameters=[params, sim, *override, *experiment], remappings=[("cmd_vel", "cmd_vel_nav"), ("cmd_vel_smoothed", "cmd_vel_smoothed")]),
         nav2("nav2_collision_monitor", "collision_monitor", "collision_monitor"),
         nav2("nav2_waypoint_follower", "waypoint_follower", "waypoint_follower"),
         nav2("nav2_bt_navigator", "bt_navigator", "bt_navigator"),
