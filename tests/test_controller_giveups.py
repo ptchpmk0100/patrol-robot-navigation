@@ -67,3 +67,35 @@ def test_a_run_without_warnings_has_no_first_event(tmp_path):
 def test_missed_rooms_come_from_the_summary(tmp_path):
     rows = giveups.report(make_folder(tmp_path))
     assert [r["missed_rooms"] for r in rows] == [[], [7]]
+
+
+def add_post(folder, y):
+    """A 0.2 x 0.2 post at (1, y) in the rep1 world, next to the robot at (1, 2)."""
+    sdf = folder / "rep1" / "gen_s2" / "world.sdf"
+    post = f'<model name="post"><pose>1 {y} 1.0 0 0 0</pose><link><collision name="c"><geometry><box><size>0.2 0.2 2.0</size></box></geometry></collision></link></model>'
+    sdf.write_text(sdf.read_text().replace("</world>", post + "</world>"))
+
+
+def test_a_turn_in_place_is_free_when_every_obstacle_is_further_than_the_body_radius(tmp_path):
+    # wall underside is 0.8 m from the centre (1, 2); the body corner reaches 0.634 m (sqrt(0.5^2 + 0.39^2))
+    assert giveups.report(make_folder(tmp_path))[1]["first_event_spin_blocked"] == 0.0
+
+
+def test_a_turn_in_place_is_blocked_at_some_headings_when_an_obstacle_is_inside_the_body_radius(tmp_path):
+    folder = make_folder(tmp_path)
+    add_post(folder, 2.6)   # post underside 0.5 m from the centre: the long sides (0.39 m) clear it, the ends (0.5 m) just touch it
+    blocked = giveups.report(folder)[1]["first_event_spin_blocked"]
+    assert 0.0 < blocked < 1.0
+
+
+def test_driving_straight_ahead_for_0_6_m_is_free_when_nothing_is_in_the_way(tmp_path):
+    assert giveups.report(make_folder(tmp_path))[1]["first_event_ahead_gap_m"] == pytest.approx(0.41)
+
+
+def test_driving_straight_ahead_reports_a_touch_when_an_obstacle_stands_in_the_way(tmp_path):
+    folder = make_folder(tmp_path)
+    sdf = folder / "rep1" / "gen_s2" / "world.sdf"
+    box = '<model name="box"><pose>2.0 2.0 1.0 0 0 0</pose><link><collision name="c"><geometry><box><size>0.2 0.2 2.0</size></box></geometry></collision></link></model>'
+    sdf.write_text(sdf.read_text().replace("</world>", box + "</world>"))
+    # body front edge is at x 1.5 now, box left edge at 1.9; after 0.6 m the front edge is at 2.1: inside the box
+    assert giveups.report(folder)[1]["first_event_ahead_gap_m"] == 0.0

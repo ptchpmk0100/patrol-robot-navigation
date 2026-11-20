@@ -13,6 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from patrol_eval.core import _gap, _rect  # noqa: E402
 
 HALF_LENGTH, HALF_WIDTH = 0.5, 0.39   # the body, as in nav2_patrol.yaml footprint and the evaluator
+AHEAD_M = 0.6      # desired_linear_vel 0.6 m/s x max_allowed_time_to_collision_up_to_carrot 1.0 s
+AHEAD_STEP_M = 0.05
+SPIN_STEPS = 72    # headings tried for a turn in place (every 5 degrees)
 
 ROOT = Path(__file__).resolve().parent.parent
 GIVEUP = "Controller patience exceeded"
@@ -53,6 +56,19 @@ def _obstacle_rects(world_sdf):
     return rects
 
 
+def ahead_gap(x, y, yaw, rects):
+    """Smallest gap between the body and any rectangle while it drives straight ahead AHEAD_M on its heading (0.0 = it touches)."""
+    steps = int(round(AHEAD_M / AHEAD_STEP_M))
+    return min(_gap(_rect(x + k * AHEAD_STEP_M * math.cos(yaw), y + k * AHEAD_STEP_M * math.sin(yaw), yaw, HALF_LENGTH, HALF_WIDTH), r)
+               for k in range(steps + 1) for r in rects)
+
+
+def spin_blocked(x, y, rects):
+    """Fraction of the SPIN_STEPS headings at which the body, turning in place at (x, y), touches an obstacle."""
+    hit = sum(any(_gap(_rect(x, y, 2 * math.pi * k / SPIN_STEPS, HALF_LENGTH, HALF_WIDTH), r) == 0.0 for r in rects) for k in range(SPIN_STEPS))
+    return round(hit / SPIN_STEPS, 3)
+
+
 def report(folder):
     folder = Path(folder)
     summary = json.loads((folder / "summary.json").read_text()) if (folder / "summary.json").exists() else {}
@@ -61,15 +77,17 @@ def report(folder):
         text = log.read_text(errors="replace")
         repeat, seed = int(log.parts[-3][3:]), int(log.parts[-2][5:])
         row = {"repeat": repeat, "seed": seed, "giveups": text.count(GIVEUP), "collision_ahead": text.count(WARN),
-               "first_event_xy": None, "first_event_gap_m": None,
+               "first_event_xy": None, "first_event_gap_m": None, "first_event_ahead_gap_m": None, "first_event_spin_blocked": None,
                "missed_rooms": summary.get("runs", {}).get(f"{seed}.{repeat}", {}).get("missed_waypoints", [])}
         t0 = _first_warning_time(text)
         if t0 is not None and (log.parent / "run_record.jsonl").exists():
             x, y, yaw = _true_pose_at(log.parent / "run_record.jsonl", t0)
             row["first_event_xy"] = [round(x, 2), round(y, 2)]
             if (log.parent / "world.sdf").exists():
-                body = _rect(x, y, yaw, HALF_LENGTH, HALF_WIDTH)
-                row["first_event_gap_m"] = round(min(_gap(body, r) for r in _obstacle_rects(log.parent / "world.sdf")), 3)
+                body, rects = _rect(x, y, yaw, HALF_LENGTH, HALF_WIDTH), _obstacle_rects(log.parent / "world.sdf")
+                row["first_event_gap_m"] = round(min(_gap(body, r) for r in rects), 3)
+                row["first_event_ahead_gap_m"] = round(ahead_gap(x, y, yaw, rects), 3)
+                row["first_event_spin_blocked"] = spin_blocked(x, y, rects)
         rows.append(row)
     rows.sort(key=lambda r: (r["seed"], r["repeat"]))
     return rows
@@ -90,7 +108,7 @@ def main(argv=None):
         print(f"no rep*/gen_s*/launch.log in {folder}", file=sys.stderr)
         return 2
     for r in rows:
-        where = "" if r["first_event_xy"] is None else f", first warning at true {tuple(r['first_event_xy'])} gap {r['first_event_gap_m']} m"
+        where = "" if r["first_event_xy"] is None else f", first warning at true {tuple(r['first_event_xy'])} gap {r['first_event_gap_m']} m, ahead 0.6 m gap {r['first_event_ahead_gap_m']} m, turn in place blocked at {r['first_event_spin_blocked']:.0%} of headings"
         print(f"seed {r['seed']} repeat {r['repeat']}: give-ups {r['giveups']}, collision-ahead warnings {r['collision_ahead']}{where}"
               f"{', MISSED ROOMS ' + str(r['missed_rooms']) if r['missed_rooms'] else ''}")
     bad = [r for r in rows if r["giveups"]]
