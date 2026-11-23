@@ -1,0 +1,11 @@
+# ticket 49 experiment: footprint-aware global planner. SmacPlannerHybrid plans with the 1.0 x 0.78 m body and its heading (the global costmap footprint),
+# so a path cannot leave the 1.17 m gap between rack and pillar on a diagonal the body does not fit. Keys not named here keep their value from nav2_patrol.yaml.
+planner_server:
+  ros__parameters:
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlannerHybrid"
+      motion_model_for_search: "DUBIN"
+      minimum_turning_radius: 0.4
+      angle_quantization_bins: 72
+      analytic_expansion_ratio: 3.5
+      smooth_path: true

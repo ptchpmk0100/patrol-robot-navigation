@@ -1,0 +1,12 @@
+# ticket 49 experiment 2: SmacPlannerHybrid with Reeds-Shepp (reversing and in-place-like cusps allowed) and the smallest turning radius Smac accepts.
+# Experiment 1 (hybrid_planner.yaml, DUBIN radius 0.4) gave 11 planning failures in 60 s: forward-only 0.4 m radius cannot plan the tight rooms for a diff-drive robot.
+# Keys not named here keep their value from nav2_patrol.yaml.
+planner_server:
+  ros__parameters:
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlannerHybrid"
+      motion_model_for_search: "REEDS_SHEPP"
+      minimum_turning_radius: 0.05
+      angle_quantization_bins: 72
+      analytic_expansion_ratio: 3.5
+      smooth_path: true
