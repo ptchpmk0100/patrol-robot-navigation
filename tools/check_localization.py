@@ -12,12 +12,13 @@ at that angle), so the patrol never completes there. That is a navigation limit 
 localization numbers of seed 1 were fine (ATE 0.049 to 0.068 m). The thresholds are unchanged.
 Output: outputs/localization/<time>/gen_s<seed>/ (run record, estimate.jsonl, verdict.json, localization.json, gt.tum, est.tum, logs).
 """
-import argparse, glob, json, os, signal, subprocess, sys, time
+import argparse, json, os, signal, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from patrol_eval import evaluate, localization  # noqa: E402
+from patrol_eval.savedmap import find_saved_map  # noqa: E402
 from patrol_worlds import generated as g  # noqa: E402
 
 ALLOWED_SHARE = 0.25          # share of a run's NEES (and NIS) values allowed outside the chi-square bounds
@@ -42,17 +43,11 @@ def fail(msg):
 
 
 def find_map(seed):
-    """The saved map of a mapping run that passed for this seed (latest first), or the one in --maps."""
+    """The saved map of the latest default-settings mapping run that passed for this seed (patrol_eval.savedmap), or the one in --maps."""
     if args.maps:
         p = Path(args.maps) / f"gen_s{seed}" / "slam_map.yaml"
         return p if p.exists() else None
-    for folder in sorted(glob.glob(str(ROOT / "outputs" / "mapping" / "*")), reverse=True):
-        summ = Path(folder) / "summary.json"
-        if summ.exists():
-            row = json.loads(summ.read_text())["seeds"].get(str(seed))
-            if row and row.get("overlap", 0) >= json.loads(summ.read_text())["threshold"] and (Path(folder) / f"gen_s{seed}" / "slam_map.yaml").exists():
-                return Path(folder) / f"gen_s{seed}" / "slam_map.yaml"
-    return None
+    return find_saved_map(ROOT / "outputs" / "mapping", seed)
 
 
 if not (EVO_BIN / "evo_ape").exists():
