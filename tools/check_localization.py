@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from patrol_eval import evaluate, localization  # noqa: E402
-from patrol_eval.savedmap import find_saved_map  # noqa: E402
+from patrol_eval.savedmap import find_saved_map, saved_map_in  # noqa: E402
 from patrol_worlds import generated as g  # noqa: E402
 
 ALLOWED_SHARE = 0.25          # share of a run's NEES (and NIS) values allowed outside the chi-square bounds
@@ -28,7 +28,7 @@ EVO_BIN = Path(os.environ.get("PATROL_EVO_BIN_DIR", Path.home() / ".local/share/
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--seeds", default="2,3,4")
-ap.add_argument("--maps", help="mapping output folder holding gen_s<seed>/slam_map.yaml (default: the latest one that has each seed)")
+ap.add_argument("--maps", help="a check-mapping output folder (rep<k>/gen_s<seed>/slam_map.yaml; the repeat closest to the median is used) or a folder holding gen_s<seed>/slam_map.yaml (default: the latest default-settings folder that passed each seed)")
 ap.add_argument("--cap-s", type=float, default=600.0)
 ap.add_argument("--allowed-share", type=float, default=ALLOWED_SHARE)
 args = ap.parse_args()
@@ -45,8 +45,8 @@ def fail(msg):
 def find_map(seed):
     """The saved map of the latest default-settings mapping run that passed for this seed (patrol_eval.savedmap), or the one in --maps."""
     if args.maps:
-        p = Path(args.maps) / f"gen_s{seed}" / "slam_map.yaml"
-        return p if p.exists() else None
+        p = Path(args.maps) / f"gen_s{seed}" / "slam_map.yaml"       # a folder of the old layout
+        return p if p.exists() else saved_map_in(args.maps, seed, require_pass=False)   # else a check-mapping folder: rep<k>/gen_s<seed>/
     return find_saved_map(ROOT / "outputs" / "mapping", seed)
 
 

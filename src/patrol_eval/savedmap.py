@@ -8,12 +8,35 @@ so the representative map is the one of the median repeat. Only runs with the de
 import json
 from pathlib import Path
 
+from patrol_eval.mapscore import seed_verdict
+
 DEFAULT_SLAM_PARAMS = "config/slam_patrol.yaml"
 DEFAULT_NAV_PARAMS = "config/nav2_patrol.yaml"
 
 
+def saved_map_in(folder, seed, require_pass=True):
+    """slam_map.yaml of the repeat closest to the median overlap of this seed in one check-mapping folder, else None.
+    The median and the pass rule are check-mapping's own (patrol_eval.mapscore.seed_verdict), so a folder that passed the seed there passes here.
+    With require_pass the seed must pass, and the chosen repeat is the one closest to the median among those that reach the threshold."""
+    folder = Path(folder)
+    summary_file = folder / "summary.json"
+    if not summary_file.exists():
+        return None
+    summary = json.loads(summary_file.read_text())
+    median, passed = seed_verdict(summary.get("overlaps", {}).get(str(seed), []), summary["threshold"])
+    if require_pass and not passed:
+        return None
+    runs = [(abs(r["overlap"] - median), r["repeat"]) for r in summary.get("runs", {}).values()
+            if r.get("seed") == int(seed) and "overlap" in r and (not require_pass or r["overlap"] >= summary["threshold"])]
+    for _, repeat in sorted(runs):
+        slam_map = folder / f"rep{repeat}" / f"gen_s{seed}" / "slam_map.yaml"
+        if slam_map.exists():
+            return slam_map
+    return None
+
+
 def find_saved_map(mapping_root, seed):
-    """Path of slam_map.yaml of the median repeat for this seed in the latest default-settings mapping folder that passed it, else None."""
+    """The map of the latest default-settings mapping folder that passed this seed (see saved_map_in), else None."""
     root = Path(mapping_root)
     for folder in sorted(root.glob("*"), reverse=True) if root.is_dir() else []:
         summary_file = folder / "summary.json"
@@ -22,11 +45,7 @@ def find_saved_map(mapping_root, seed):
         summary = json.loads(summary_file.read_text())
         if summary.get("slam_params") != DEFAULT_SLAM_PARAMS or summary.get("nav_params", DEFAULT_NAV_PARAMS) != DEFAULT_NAV_PARAMS:
             continue
-        runs = sorted((r["overlap"], r["repeat"]) for r in summary.get("runs", {}).values() if r.get("seed") == int(seed) and "overlap" in r)
-        if not runs:
-            continue
-        overlap, repeat = runs[(len(runs) - 1) // 2]
-        slam_map = folder / f"rep{repeat}" / f"gen_s{seed}" / "slam_map.yaml"
-        if overlap >= summary["threshold"] and slam_map.exists():
-            return slam_map
+        found = saved_map_in(folder, seed)
+        if found:
+            return found
     return None

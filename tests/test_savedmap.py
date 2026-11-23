@@ -2,7 +2,7 @@
 (summary.json with overlaps and runs, maps in rep<k>/gen_s<seed>/), from a run with the default SLAM and Nav2 settings that passed on its median."""
 import json
 
-from patrol_eval.savedmap import find_saved_map
+from patrol_eval.savedmap import find_saved_map, saved_map_in
 
 DEFAULT_SLAM, DEFAULT_NAV = "config/slam_patrol.yaml", "config/nav2_patrol.yaml"
 
@@ -50,7 +50,7 @@ def test_a_run_with_experiment_settings_is_not_a_saved_map_of_the_default_stack(
 
 
 def test_a_summary_without_nav_params_counts_as_the_default(tmp_path):
-    folder = mapping_folder(tmp_path, "20261120-013648", {"3": [0.9, 0.9, 0.9]}, nav=None)
+    folder = mapping_folder(tmp_path, "20261120-013648", {"3": [0.92, 0.90, 0.88]}, nav=None)
     assert find_saved_map(tmp_path, 3) == folder / "rep1" / "gen_s3" / "slam_map.yaml"
 
 
@@ -60,3 +60,23 @@ def test_a_missing_map_file_or_summary_or_seed_gives_none(tmp_path):
     assert find_saved_map(tmp_path, 2) is None
     assert find_saved_map(tmp_path, 4) is None
     assert find_saved_map(tmp_path / "nowhere", 2) is None
+
+
+def test_an_even_number_of_repeats_passes_on_the_mean_of_the_two_middle_overlaps_like_check_mapping(tmp_path):
+    # median (0.84 + 0.90) / 2 = 0.87 passes 0.85 although the lower middle value 0.84 alone would not
+    folder = mapping_folder(tmp_path, "20261120-013648", {"2": [0.80, 0.84, 0.90, 0.95]})
+    assert find_saved_map(tmp_path, 2) == folder / "rep2" / "gen_s2" / "slam_map.yaml"
+
+
+def test_a_failed_run_without_an_overlap_does_not_change_the_median(tmp_path):
+    folder = mapping_folder(tmp_path, "20261120-013648", {"2": [0.95, 0.90, 0.86]})
+    summary = json.loads((folder / "summary.json").read_text())
+    summary["runs"]["2.3"] = {"seed": 2, "repeat": 3, "missed_waypoints": [7]}
+    (folder / "summary.json").write_text(json.dumps(summary))
+    assert find_saved_map(tmp_path, 2) == folder / "rep1" / "gen_s2" / "slam_map.yaml"
+
+
+def test_an_explicit_folder_of_the_current_layout_gives_its_median_map_whatever_its_settings(tmp_path):
+    folder = mapping_folder(tmp_path, "20261121-100000", {"2": [0.95, 0.90, 0.80]}, nav="experiments/nav/hybrid_rs_planner.yaml")
+    assert saved_map_in(folder, 2) == folder / "rep1" / "gen_s2" / "slam_map.yaml"
+    assert saved_map_in(folder, 3) is None
