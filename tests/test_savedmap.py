@@ -2,7 +2,7 @@
 (summary.json with overlaps and runs, maps in rep<k>/gen_s<seed>/), from a run with the default SLAM and Nav2 settings that passed on its median."""
 import json
 
-from patrol_eval.savedmap import find_saved_map, saved_map_in
+from patrol_eval.savedmap import find_saved_map, saved_map_in, write_summary
 
 DEFAULT_SLAM, DEFAULT_NAV = "config/slam_patrol.yaml", "config/nav2_patrol.yaml"
 
@@ -18,10 +18,12 @@ def mapping_folder(root, name, overlaps_by_seed, threshold=0.85, slam=DEFAULT_SL
                 d.mkdir(parents=True)
                 (d / "slam_map.yaml").write_text("image: slam_map.pgm\n")
     folder.mkdir(parents=True, exist_ok=True)
-    summary = {"threshold": threshold, "repeats": 3, "slam_params": slam, "overlaps": overlaps_by_seed, "runs": runs}
-    if nav is not None:
-        summary["nav_params"] = nav
-    (folder / "summary.json").write_text(json.dumps(summary))
+    # the writer of check-mapping's summary.json is the one the reader is tested against: a change of schema in one breaks these tests
+    write_summary(folder, threshold, 3, slam, nav or "config/nav2_patrol.yaml", {int(k): v for k, v in overlaps_by_seed.items()}, runs)
+    if nav is None:                       # an older summary without the key
+        data = json.loads((folder / "summary.json").read_text())
+        del data["nav_params"]
+        (folder / "summary.json").write_text(json.dumps(data))
     return folder
 
 

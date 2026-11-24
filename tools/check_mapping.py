@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from patrol_eval.mapscore import score_map, seed_verdict  # noqa: E402
+from patrol_eval.savedmap import write_summary  # noqa: E402
 from patrol_worlds import generated as g  # noqa: E402
 from patrol_worlds.route import room_stops  # noqa: E402
 
@@ -107,7 +108,7 @@ for seed, overlaps in scores.items():
     print(f"seed {seed}: overlaps {[round(o, 3) for o in overlaps]}, median {median:.3f}, minimum {min(overlaps):.3f}", flush=True)
     if not ok:
         fail(f"seed {seed}: the median map overlap {median:.3f} of {len(overlaps)} maps is below the threshold {args.threshold}")
-(out / "summary.json").write_text(json.dumps({"threshold": args.threshold, "repeats": args.repeats, "slam_params": args.slam_params or "config/slam_patrol.yaml", "nav_params": args.nav_params or "config/nav2_patrol.yaml", "overlaps": scores, "runs": summary}, indent=1) + "\n")
+write_summary(out, args.threshold, args.repeats, args.slam_params or "config/slam_patrol.yaml", args.nav_params or "config/nav2_patrol.yaml", scores, summary)
 print(f"check-mapping: folder {out}")
 if fails:
     print(f"check-mapping: {len(fails)} failure(s)")

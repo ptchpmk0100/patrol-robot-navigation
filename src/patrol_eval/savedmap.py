@@ -14,6 +14,13 @@ DEFAULT_SLAM_PARAMS = "config/slam_patrol.yaml"
 DEFAULT_NAV_PARAMS = "config/nav2_patrol.yaml"
 
 
+def write_summary(folder, threshold, repeats, slam_params, nav_params, overlaps, runs):
+    """check-mapping's summary.json: the one writer of the schema that saved_map_in and find_saved_map read (a test round-trips both).
+    overlaps: {seed: [overlap per repeat]}; runs: {"<seed>.<repeat>": row with seed, repeat and, when scored, overlap}."""
+    (Path(folder) / "summary.json").write_text(json.dumps({"threshold": threshold, "repeats": repeats, "slam_params": slam_params,
+                                                           "nav_params": nav_params, "overlaps": overlaps, "runs": runs}, indent=1) + "\n")
+
+
 def saved_map_in(folder, seed, require_pass=True):
     """slam_map.yaml of the repeat closest to the median overlap of this seed in one check-mapping folder, else None.
     The median and the pass rule are check-mapping's own (patrol_eval.mapscore.seed_verdict), so a folder that passed the seed there passes here.
