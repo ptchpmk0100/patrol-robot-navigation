@@ -67,6 +67,9 @@ def _build(context):
     overlay_log = LaunchConfiguration("overlay_log").perform(context)
     if overlay_log:                                         # scan and planned path for the video overlay (listens only)
         actions.append(ExecuteProcess(cmd=["python3", f"{lib}/overlay_logger.py", "--out", overlay_log, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
+    sensor_log = LaunchConfiguration("sensor_log").perform(context)
+    if sensor_log:                                          # bake-off: the cloud and the IMU for offline replay (listens only)
+        actions.append(ExecuteProcess(cmd=["python3", f"{lib}/sensor_logger.py", "--out", sensor_log, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     if faults:
         actions.append(ExecuteProcess(cmd=["python3", f"{lib}/fault_proxy.py", "--faults", faults, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     if mode in ("nav2",):
@@ -156,6 +159,7 @@ def generate_launch_description():
         DeclareLaunchArgument("chase_dir", default_value="", description="if set, record the robot's chase camera into this new folder"),
         DeclareLaunchArgument("overlay_log", default_value="", description="if set, log the LiDAR scan and the planned path to this JSONL file"),
         DeclareLaunchArgument("fault_script", default_value="", description="fault runs: JSON fault script for the fault proxy (ticket 22)"),
+        DeclareLaunchArgument("sensor_log", default_value="", description="if set, record the 3D point cloud and the IMU into this new folder (ticket 28, bake-off)"),
         DeclareLaunchArgument("hold_file", default_value="", description="nav2 mode: mission waits for this file to exist"),
         SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", [PathJoinSubstitution([share, "models"]), ":", PathJoinSubstitution([share, "models_fuel"])]),
         OpaqueFunction(function=_build),

@@ -93,6 +93,10 @@ check-worlds: setup
 check-mapping:
 	bash tools/run_mapping_check.sh
 
+.PHONY: check-bakeoff
+check-bakeoff:
+	bash tools/run_bakeoff_check.sh
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
