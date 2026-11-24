@@ -105,6 +105,10 @@ check-bakeoff-extra:
 check-planner-core:
 	bash tools/run_planner_core_check.sh
 
+.PHONY: check-plugin-swap
+check-plugin-swap:
+	python3 tools/check_plugin_swap.py $(ARGS)
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
