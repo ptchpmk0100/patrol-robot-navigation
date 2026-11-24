@@ -101,6 +101,10 @@ check-bakeoff:
 check-bakeoff-extra:
 	python3 tools/check_bakeoff_extra.py
 
+.PHONY: check-planner-core
+check-planner-core:
+	bash tools/run_planner_core_check.sh
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
