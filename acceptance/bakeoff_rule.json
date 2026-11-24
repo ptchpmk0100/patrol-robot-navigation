@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "fixed_on": "2026-11-24",
+  "ticket": "28 (harness), 30 (decision)",
+  "rule": "Choose the candidate with the lowest trajectory error against simulator ground truth among the candidates that run in real time on this CPU.",
+  "seeds": [1, 2, 3],
+  "recording": "the ticket 19 mapping drive on generated indoor worlds (every room visited), 16-beam 3D LiDAR at 10 Hz and IMU at 100 Hz, recorded once per seed and replayed identically into every candidate",
+  "candidates": ["kiss-icp", "rko-lio", "kiss-slam", "fast-lio2"],
+  "conditional_candidates": {"glim": "added only if every candidate above fails the real-time test or has a mean error above max_useful_ate_m", "lio-sam": "only if the Gazebo IMU meets its needs"},
+  "error": {
+    "metric": "ATE RMSE of the base_link position in 3D, evo_ape without alignment; the estimate is placed in the world by the ground-truth pose of the first scan only",
+    "per_candidate": "mean of the per-seed ATE RMSE over all seeds",
+    "missing": "a seed without a trajectory, or with a trajectory covering less than 0.9 of the recording time, disqualifies the candidate"
+  },
+  "real_time": {
+    "min_real_time_factor": 2.0,
+    "max_cpu_cores": 2.0,
+    "definition": "real_time_factor = recorded sensor seconds / wall seconds the candidate process needs to consume the whole recording, measured from outside the candidate with the whole recording fed as fast as it can take it; cpu_cores = (user + system CPU seconds of the candidate and its children) / recorded sensor seconds. Both must hold on every seed. The factor 2 leaves half the time for Gazebo, Nav2 and the rest of the stack."
+  },
+  "tie": {"margin_m": 0.01, "winner": "lower mean cpu_cores"},
+  "max_useful_ate_m": 0.30,
+  "order_of_files": "this file is committed before any file under outputs/bakeoff exists; every result summary records the sha256 of this file and check-bakeoff fails if it differs from the committed version"
+}
