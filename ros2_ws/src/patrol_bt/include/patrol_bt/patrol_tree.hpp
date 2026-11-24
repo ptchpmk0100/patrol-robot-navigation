@@ -39,6 +39,8 @@ public:
   // false while something outside the tree holds the robot still on purpose (the watchdog during a LiDAR gap, the localization recovery after a
   // kidnap). The tree cancels the goal, waits without using up an attempt, and sends it again when this is true.
   virtual bool ready() const { return true; }
+  // true after a hard safety fault (a critical node died): the patrol ends at once, everything unfinished is skipped with the reason 'safety_stop'
+  virtual bool abort_requested() const { return false; }
 };
 
 struct CheckpointLog {
@@ -60,6 +62,8 @@ struct Settings {
   int attempts = 3;                    // goal attempts per checkpoint before it is skipped
   double goal_timeout_s = 150.0;       // one attempt may take this long (mission clock) before it is cancelled and counted as failed
   double time_limit_s = 600.0;         // the whole patrol
+  double retry_wait_s = 0.0;           // wait after clearing the costmaps before the next attempt (lets the costmaps refill with fresh scans)
+  double hold_grace_s = 0.0;           // a failure this soon after a hold ended does not use up an attempt (the stack is still settling)
   double max_hold_s = 180.0;           // longest wait for ready() before the attempt counts as failed ("hold_timeout")
   double inspect_margin_s = 0.0;       // added to every inspect time that is above zero (the evaluator wants the robot inside the radius for the whole time)
 };

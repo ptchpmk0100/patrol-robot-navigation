@@ -26,19 +26,29 @@ struct Context {
   std::shared_ptr<Navigator> nav;
   PatrolLog log;
   std::map<int, std::string> last_failure;
+  double last_hold_end_s = -1e9;
   double t0 = 0;
   CheckpointLog & entry(int i) { return i < 0 ? log.dock : log.checkpoints[static_cast<size_t>(i)]; }
   const Checkpoint & target(int i) const { return i < 0 ? dock : cps[static_cast<size_t>(i)]; }
   bool out_of_time() const { return nav->now_s() - t0 > settings.time_limit_s; }
 };
 
-class Recover : public BT::SyncActionNode {
+class Recover : public BT::StatefulActionNode {
 public:
-  Recover(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::SyncActionNode(n, c), ctx_(ctx) {}
+  Recover(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::StatefulActionNode(n, c), ctx_(ctx) {}
   static BT::PortsList providedPorts() { return {}; }
-  BT::NodeStatus tick() override { ctx_->nav->recover(); return BT::NodeStatus::SUCCESS; }
+  BT::NodeStatus onStart() override {
+    ctx_->nav->recover();
+    started_ = ctx_->nav->now_s();
+    return ctx_->settings.retry_wait_s <= 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
+  }
+  BT::NodeStatus onRunning() override {
+    return ctx_->nav->now_s() - started_ >= ctx_->settings.retry_wait_s ? BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
+  }
+  void onHalted() override {}
 private:
   Context * ctx_;
+  double started_ = 0;
 };
 
 class GoTo : public BT::StatefulActionNode {
@@ -48,6 +58,7 @@ public:
   BT::NodeStatus onStart() override {
     cp_ = getInput<int>("cp").value();
     if (ctx_->out_of_time()) { ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    free_retries_ = 0;
     waiting_ = !ctx_->nav->ready();
     hold_since_ = ctx_->nav->now_s();
     if (!waiting_) { send(); }
@@ -56,7 +67,7 @@ public:
   BT::NodeStatus onRunning() override {
     if (ctx_->out_of_time()) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
     if (waiting_) {
-      if (ctx_->nav->ready()) { waiting_ = false; send(); return BT::NodeStatus::RUNNING; }
+      if (ctx_->nav->ready()) { waiting_ = false; ctx_->last_hold_end_s = ctx_->nav->now_s(); send(); return BT::NodeStatus::RUNNING; }
       if (ctx_->nav->now_s() - hold_since_ > ctx_->settings.max_hold_s) { ctx_->last_failure[cp_] = "hold_timeout"; return BT::NodeStatus::FAILURE; }
       return BT::NodeStatus::RUNNING;
     }
@@ -69,7 +80,16 @@ public:
     }
     const GoalStatus s = ctx_->nav->poll();
     if (s == GoalStatus::kSucceeded) { return BT::NodeStatus::SUCCESS; }
-    if (s == GoalStatus::kFailed) { ctx_->last_failure[cp_] = "navigation_failed"; return BT::NodeStatus::FAILURE; }
+    if (s == GoalStatus::kFailed) {
+      if (ctx_->nav->now_s() - ctx_->last_hold_end_s < ctx_->settings.hold_grace_s && free_retries_ < 3) {      // still settling after a hold: send again, free
+        ++free_retries_;
+        --ctx_->entry(cp_).attempts;
+        send();
+        return BT::NodeStatus::RUNNING;
+      }
+      ctx_->last_failure[cp_] = "navigation_failed";
+      return BT::NodeStatus::FAILURE;
+    }
     if (ctx_->nav->now_s() - started_ > ctx_->settings.goal_timeout_s) {
       ctx_->nav->cancel();
       ctx_->last_failure[cp_] = "goal_timeout";
@@ -89,6 +109,7 @@ private:
   Context * ctx_;
   double started_ = 0, hold_since_ = 0;
   bool waiting_ = false;
+  int free_retries_ = 0;
   int cp_ = 0;
 };
 
@@ -177,6 +198,17 @@ PatrolTree::~PatrolTree() = default;
 
 bool PatrolTree::tick() {
   if (!impl_->started) { impl_->ctx.t0 = impl_->ctx.nav->now_s(); impl_->started = true; }
+  if (impl_->ctx.nav->abort_requested()) {
+    Context & c = impl_->ctx;
+    c.nav->cancel();
+    const double t = c.nav->now_s() - c.t0;
+    for (int i = -1; i < static_cast<int>(c.cps.size()); ++i) {
+      CheckpointLog & e = c.entry(i);
+      if (e.status == "pending") { e.status = "skipped"; e.reason = "safety_stop"; e.t_done_s = t; }
+    }
+    c.log.finished = true;
+    return true;
+  }
   const BT::NodeStatus s = impl_->tree.tickOnce();
   if (s != BT::NodeStatus::RUNNING) { impl_->ctx.log.finished = true; return true; }
   return false;

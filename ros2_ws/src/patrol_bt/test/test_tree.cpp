@@ -19,6 +19,8 @@ public:
   double close_at_s = -1;                    // from this time on, every goal to a listed key in `closed` fails
   std::vector<std::string> closed;
   int recovers = 0, cancels = 0;
+  double abort_at_s = -1;
+  bool abort_requested() const override { return abort_at_s >= 0 && t_ >= abort_at_s; }
   double hold_from_s = -1, hold_to_s = -1;     // ready() is false in [hold_from_s, hold_to_s)
   bool ready() const override { return !(hold_from_s >= 0 && t_ >= hold_from_s && t_ < hold_to_s); }
   std::vector<std::string> goals;
@@ -184,4 +186,42 @@ TEST(Patrol, TheInspectMarginIsAddedOnlyToInspectsAboveZero) {
   const PatrolLog & l = run(t, *nav);
   EXPECT_GE(l.checkpoints[1].t_done_s - l.checkpoints[1].t_first_goal_s, 2.0 + 1.0 + 1.0 - 0.3);       // B: travel 2 + inspect 1 + margin 1
   EXPECT_LE(l.checkpoints[0].t_done_s - l.checkpoints[0].t_first_goal_s, 2.0 + 0.5);                    // A: no inspect, no margin
+}
+
+TEST(Patrol, AHardSafetyFaultEndsThePatrolAtOnceAndSkipsEverythingLeftWithTheSafetyStopReason) {
+  auto nav = std::make_shared<Scripted>();
+  nav->abort_at_s = 3.0;
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_TRUE(l.finished);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[1].status, "skipped");
+  EXPECT_EQ(l.checkpoints[1].reason, "safety_stop");
+  EXPECT_EQ(l.dock.reason, "safety_stop");
+  EXPECT_EQ(nav->cancels, 1);
+}
+
+TEST(Patrol, ARetryWaitsBeforeTheNextAttemptAndAFailureRightAfterAHoldIsFree) {
+  auto nav = std::make_shared<Scripted>();
+  nav->fail_first["1,0"] = 2;
+  Settings s;
+  s.retry_wait_s = 3.0;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[0].attempts, 3);
+  EXPECT_GE(l.checkpoints[0].t_done_s, 3.0 * 3 + 2.0 - 0.5) << "three recoveries of 3 s before the third goal succeeds after 2 s";
+}
+
+TEST(Patrol, AFailureWithinTheGraceAfterAHoldDoesNotUseUpAnAttempt) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hold_from_s = 0.0;                        // the robot is held from the start, released at 2 s
+  nav->hold_to_s = 2.0;
+  nav->fail_first["1,0"] = 1;                   // the first goal after the hold fails once
+  Settings s;
+  s.hold_grace_s = 10.0;
+  s.attempts = 1;                               // with a single attempt the checkpoint would be skipped if that failure counted
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
 }
