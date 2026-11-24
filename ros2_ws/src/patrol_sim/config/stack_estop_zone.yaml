@@ -1,0 +1,6 @@
+# Ticket 37, velocity-aware stop zone: the collision monitor's approach zone is the footprint swept for time_before_collision seconds at the current
+# command, so it grows with speed. 1.2 s left a tail of first-halt clearances of 0.083 and 0.098 m (below the 0.10 m gate); 2.0 s protects 1.2 m at 0.6 m/s.
+collision_monitor:
+  ros__parameters:
+    FootprintApproach:
+      time_before_collision: 2.0

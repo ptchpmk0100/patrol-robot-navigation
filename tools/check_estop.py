@@ -36,6 +36,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--repeats", type=int, default=5)
 ap.add_argument("--cap-s", type=float, default=300.0)
+ap.add_argument("--launch-arg", action="append", default=[], help="extra launch argument NAME:=VALUE for every run (ticket 37: nav_params:=...stack_estop_zone.yaml)")
 ap.add_argument("--strict", action="store_true", help="also fail a run that misses the target distance or time (the rule before 2026-11-18)")
 ap.add_argument("--store-baseline", action="store_true", help="write benchmarks/estop_baseline.{json,md} with the numbers and the verdict (also when the check fails)")
 args = ap.parse_args()
@@ -52,7 +53,7 @@ robot_half = (m["robot"]["half_length"], m["robot"]["half_width"])
 sfile = out / "scenario.json"
 sfile.write_text(json.dumps(scenario) + "\n")
 cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--seed", str(args.seed), "--run-dir", "{run_dir}", "--cap-s", str(args.cap_s - 30),
-       "--time-limit", "90", "--scenario", str(sfile)]
+       "--time-limit", "90", "--scenario", str(sfile)] + [x for a in args.launch_arg for x in ("--launch-arg", a)]
 table = run_campaign({"name": "estop", "mission": str(d / "mission.json"), "repeats": args.repeats, "cap_s": args.cap_s, "command": cmd}, out / "estop")
 for p in audit(table, out / "estop"):
     fails.append(f"audit: {p}")

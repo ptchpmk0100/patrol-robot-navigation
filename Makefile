@@ -129,6 +129,10 @@ check-safety:
 check-benchmark-sealed:
 	python3 tools/sealed_benchmark.py check
 
+.PHONY: check-bt
+check-bt:
+	bash tools/run_ros_tool.sh tools/check_bt.py $(ARGS)
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh

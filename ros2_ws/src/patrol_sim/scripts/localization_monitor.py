@@ -32,9 +32,9 @@ from patrol_safety.hit_ratio import hit_ratio, occupied_dilated  # noqa: E402
 class Monitor(Node):
     def __init__(self):
         super().__init__("localization_monitor")
-        self.low_ratio = self.declare_parameter("low_ratio", 0.5).value
-        self.ok_ratio = self.declare_parameter("ok_ratio", 0.7).value
-        self.bad_s = self.declare_parameter("bad_s", 3.0).value
+        self.low_ratio = self.declare_parameter("low_ratio", 0.7).value
+        self.ok_ratio = self.declare_parameter("ok_ratio", 0.75).value
+        self.bad_s = self.declare_parameter("bad_s", 2.0).value
         self.ok_s = self.declare_parameter("ok_s", 2.0).value
         self.max_recovery_s = self.declare_parameter("max_recovery_s", 90.0).value
         self.spin_rate = self.declare_parameter("spin_rate", 0.6).value
