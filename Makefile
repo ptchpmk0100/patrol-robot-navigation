@@ -115,7 +115,15 @@ check-voronoi: setup
 
 .PHONY: check-controllers
 check-controllers:
-	bash -c 'source /opt/ros/jazzy/setup.bash && source ros2_ws/install/setup.bash && PYTHONPATH=src python3 tools/check_controllers.py $(ARGS)'
+	bash tools/run_ros_tool.sh tools/check_controllers.py $(ARGS)
+
+.PHONY: check-kidnap
+check-kidnap:
+	bash tools/run_ros_tool.sh tools/check_kidnap.py $(ARGS)
+
+.PHONY: check-safety
+check-safety:
+	bash tools/run_ros_tool.sh tools/check_safety.py $(ARGS)
 
 .PHONY: check-localization
 check-localization:

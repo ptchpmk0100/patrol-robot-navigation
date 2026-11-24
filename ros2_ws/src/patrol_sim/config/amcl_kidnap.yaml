@@ -1,0 +1,6 @@
+# Ticket 36: AMCL with augmented recovery (random particles are injected when the short-term average weight falls below the long-term one).
+# Passed as amcl_params:=this file; the keys not named here keep their value from amcl_ekf.yaml.
+amcl:
+  ros__parameters:
+    recovery_alpha_slow: 0.001
+    recovery_alpha_fast: 0.1

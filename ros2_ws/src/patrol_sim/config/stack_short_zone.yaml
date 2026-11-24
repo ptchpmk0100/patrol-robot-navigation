@@ -1,0 +1,5 @@
+# Mutant for ticket 37: the collision monitor's approach zone shortened from 1.2 s to 0.3 s of travel. check-safety must find the stop zone too short.
+collision_monitor:
+  ros__parameters:
+    FootprintApproach:
+      time_before_collision: 0.3

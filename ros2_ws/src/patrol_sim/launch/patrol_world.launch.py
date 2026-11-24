@@ -76,6 +76,11 @@ def _build(context):
                                            "-p", f"log_path:={run_dir}/safety_events.json"] + (["-p", f"processes:={procs}"] if procs else []), output="screen"))
     if LaunchConfiguration("localization_monitor").perform(context) == "true":     # ticket 36: kidnap detection and recovery (amcl mode)
         actions.append(ExecuteProcess(cmd=["python3", str(scripts / "localization_monitor.py"), "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
+    kill = LaunchConfiguration("kill_node").perform(context)               # ticket 37 (harness side): "NAME@T" kills a process at simulated second T
+    if kill:
+        kname, kat = kill.split("@")
+        actions.append(ExecuteProcess(cmd=["python3", str(scripts / "fault_kill.py"), "--name", kname, "--at", kat, "--out", f"{run_dir}/kill.json",
+                                          "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     sensor_log = LaunchConfiguration("sensor_log").perform(context)
     if sensor_log:                                          # bake-off: the cloud and the IMU for offline replay (listens only)
         actions.append(ExecuteProcess(cmd=["python3", f"{lib}/sensor_logger.py", "--out", sensor_log, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
@@ -179,6 +184,7 @@ def generate_launch_description():
         DeclareLaunchArgument("watchdog_processes", default_value="", description="ticket 37: YAML list of the process names the watchdog supervises (default in the node)"),
         DeclareLaunchArgument("localization_monitor", default_value="false", description="ticket 36: scan-to-map monitor with kidnap recovery (amcl mode)"),
         DeclareLaunchArgument("amcl_params", default_value="", description="ticket 36: extra AMCL parameter file (for example augmented recovery)"),
+        DeclareLaunchArgument("kill_node", default_value="", description="ticket 37, harness side: NAME@T kills the process NAME at simulated second T"),
         DeclareLaunchArgument("legs", default_value="", description="Voronoi patrol (ticket 34): route_legs.json for the mission runner"),
         DeclareLaunchArgument("bt", default_value="false", description="patrol behaviour tree (ticket 35) instead of the waypoint follower"),
         DeclareLaunchArgument("hold_file", default_value="", description="nav2 mode: mission waits for this file to exist"),
