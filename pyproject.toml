@@ -19,6 +19,7 @@ dev = [
 bakeoff = [
     "kiss-icp==1.3.0",
     "rko-lio==0.4.3",
+    "kiss-slam==0.0.2",
 ]
 
 [tool.uv]

@@ -7,6 +7,7 @@ from .recording import read_imu, read_scans
 SCAN_PERIOD_S = 0.1
 MAX_RANGE_M = 30.0        # the sensor's range
 MIN_RANGE_M = 0.5         # beyond the robot's own parts
+SLAM_SPLIT_M = 15.0       # kiss-slam: distance after which a local map is closed and a loop closure is tried (chosen on development seed 11)
 # the Gazebo gpu_lidar renders a whole scan at one instant, so the data has no motion distortion: deskewing is off for every candidate
 
 
@@ -51,4 +52,25 @@ def run_rko_lio(folder):
     return traj
 
 
-RUNNERS = {"kiss-icp": run_kiss_icp, "rko-lio": run_rko_lio}
+def run_kiss_slam(folder):
+    """KISS-ICP odometry plus local maps, loop closure (MapClosures) and pose-graph optimisation; the trajectory is the corrected one at the end."""
+    from kiss_slam.config import KissSLAMConfig
+    from kiss_slam.slam import KissSLAM
+
+    cfg = KissSLAMConfig()
+    pre = cfg.odometry.preprocessing
+    pre.max_range, pre.min_range, pre.deskew = MAX_RANGE_M, MIN_RANGE_M, False
+    cfg.odometry.mapping.voxel_size = MAX_RANGE_M / 100.0        # same odometry settings as the kiss-icp candidate
+    cfg.local_mapper.splitting_distance = SLAM_SPLIT_M            # the default 100 m would never split a building a few tens of metres wide
+    slam = KissSLAM(cfg)
+    times = []
+    for t_ns, xyz in read_scans(folder):
+        slam.process_scan(xyz.astype(np.float64), np.zeros(0))
+        times.append(t_ns * 1e-9)
+    poses = slam.poses
+    if len(poses) != len(times):
+        raise RuntimeError(f"kiss-slam returned {len(poses)} poses for {len(times)} scans")
+    return [(t, np.asarray(T).copy()) for t, T in zip(times, poses)]
+
+
+RUNNERS = {"kiss-icp": run_kiss_icp, "rko-lio": run_rko_lio, "kiss-slam": run_kiss_slam}
