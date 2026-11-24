@@ -47,19 +47,29 @@ public:
   static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
   BT::NodeStatus onStart() override {
     cp_ = getInput<int>("cp").value();
-    CheckpointLog & e = ctx_->entry(cp_);
     if (ctx_->out_of_time()) { ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
-    ++e.attempts;
-    if (e.t_first_goal_s < 0) { e.t_first_goal_s = ctx_->nav->now_s() - ctx_->t0; }
-    started_ = ctx_->nav->now_s();
-    ctx_->nav->start_goto(ctx_->target(cp_).x, ctx_->target(cp_).y);
+    waiting_ = !ctx_->nav->ready();
+    hold_since_ = ctx_->nav->now_s();
+    if (!waiting_) { send(); }
     return BT::NodeStatus::RUNNING;
   }
   BT::NodeStatus onRunning() override {
+    if (ctx_->out_of_time()) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    if (waiting_) {
+      if (ctx_->nav->ready()) { waiting_ = false; send(); return BT::NodeStatus::RUNNING; }
+      if (ctx_->nav->now_s() - hold_since_ > ctx_->settings.max_hold_s) { ctx_->last_failure[cp_] = "hold_timeout"; return BT::NodeStatus::FAILURE; }
+      return BT::NodeStatus::RUNNING;
+    }
+    if (!ctx_->nav->ready()) {                                   // held from outside: stop the goal, do not use up the attempt
+      ctx_->nav->cancel();
+      --ctx_->entry(cp_).attempts;
+      waiting_ = true;
+      hold_since_ = ctx_->nav->now_s();
+      return BT::NodeStatus::RUNNING;
+    }
     const GoalStatus s = ctx_->nav->poll();
     if (s == GoalStatus::kSucceeded) { return BT::NodeStatus::SUCCESS; }
     if (s == GoalStatus::kFailed) { ctx_->last_failure[cp_] = "navigation_failed"; return BT::NodeStatus::FAILURE; }
-    if (ctx_->out_of_time()) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
     if (ctx_->nav->now_s() - started_ > ctx_->settings.goal_timeout_s) {
       ctx_->nav->cancel();
       ctx_->last_failure[cp_] = "goal_timeout";
@@ -69,8 +79,16 @@ public:
   }
   void onHalted() override { ctx_->nav->cancel(); }
 private:
+  void send() {
+    CheckpointLog & e = ctx_->entry(cp_);
+    ++e.attempts;
+    if (e.t_first_goal_s < 0) { e.t_first_goal_s = ctx_->nav->now_s() - ctx_->t0; }
+    started_ = ctx_->nav->now_s();
+    ctx_->nav->start_goto(ctx_->target(cp_).x, ctx_->target(cp_).y);
+  }
   Context * ctx_;
-  double started_ = 0;
+  double started_ = 0, hold_since_ = 0;
+  bool waiting_ = false;
   int cp_ = 0;
 };
 
@@ -81,13 +99,14 @@ public:
   BT::NodeStatus onStart() override {
     cp_ = getInput<int>("cp").value();
     started_ = ctx_->nav->now_s();
-    return ctx_->target(cp_).inspect_s <= 0 ? done() : BT::NodeStatus::RUNNING;
+    return wait_s() <= 0 ? done() : BT::NodeStatus::RUNNING;
   }
   BT::NodeStatus onRunning() override {
-    return ctx_->nav->now_s() - started_ >= ctx_->target(cp_).inspect_s ? done() : BT::NodeStatus::RUNNING;
+    return ctx_->nav->now_s() - started_ >= wait_s() ? done() : BT::NodeStatus::RUNNING;
   }
   void onHalted() override {}
 private:
+  double wait_s() const { const double i = ctx_->target(cp_).inspect_s; return i > 0 ? i + ctx_->settings.inspect_margin_s : 0.0; }
   BT::NodeStatus done() {
     CheckpointLog & e = ctx_->entry(cp_);
     e.status = "visited";

@@ -10,6 +10,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "nav2_msgs/srv/clear_entire_costmap.hpp"
+#include "std_msgs/msg/bool.hpp"
+#include <map>
 #include <thread>
 
 using namespace std::chrono_literals;
@@ -17,7 +19,12 @@ using NavigateToPose = nav2_msgs::action::NavigateToPose;
 
 class Nav2Navigator : public patrol_bt::Navigator {
 public:
-  explicit Nav2Navigator(rclcpp::Node::SharedPtr node) : node_(node) {
+  Nav2Navigator(rclcpp::Node::SharedPtr node, const std::vector<std::string> & gate_topics) : node_(node) {
+    for (const auto & topic : gate_topics) {
+      gates_[topic] = true;                       // a gate that has not spoken yet does not hold the robot
+      gate_subs_.push_back(node_->create_subscription<std_msgs::msg::Bool>(
+        topic, rclcpp::QoS(1).transient_local().reliable(), [this, topic](const std_msgs::msg::Bool::SharedPtr m) { gates_[topic] = m->data; }));
+    }
     client_ = rclcpp_action::create_client<NavigateToPose>(node_, "navigate_to_pose");
     clear_global_ = node_->create_client<nav2_msgs::srv::ClearEntireCostmap>("/global_costmap/clear_entirely_global_costmap");
     clear_local_ = node_->create_client<nav2_msgs::srv::ClearEntireCostmap>("/local_costmap/clear_entirely_local_costmap");
@@ -56,7 +63,10 @@ public:
     if (clear_local_->service_is_ready()) { clear_local_->async_send_request(req); }
   }
   double now_s() const override { return node_->now().seconds(); }
+  bool ready() const override { for (const auto & g : gates_) { if (!g.second) { return false; } } return true; }
 private:
+  std::map<std::string, bool> gates_;
+  std::vector<rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr> gate_subs_;
   rclcpp::Node::SharedPtr node_;
   rclcpp_action::Client<NavigateToPose>::SharedPtr client_;
   rclcpp::Client<nav2_msgs::srv::ClearEntireCostmap>::SharedPtr clear_global_, clear_local_;
@@ -78,12 +88,15 @@ int main(int argc, char ** argv) {
   s.attempts = static_cast<int>(node->declare_parameter<int>("attempts", 3));
   s.goal_timeout_s = node->declare_parameter<double>("goal_timeout_s", 150.0);
   s.time_limit_s = node->declare_parameter<double>("time_limit_s", 600.0);
+  s.max_hold_s = node->declare_parameter<double>("max_hold_s", 180.0);
+  s.inspect_margin_s = node->declare_parameter<double>("inspect_margin_s", 0.0);
+  const auto gates = node->declare_parameter<std::vector<std::string>>("gate_topics", std::vector<std::string>{});
   const std::string log_path = node->declare_parameter<std::string>("log_path", "bt_log.json");
   std::vector<patrol_bt::Checkpoint> cps;
   for (size_t i = 0; i < ids.size(); ++i) {
     cps.push_back({ids[i], xs.at(i), ys.at(i), i < insp.size() ? insp[i] : 0.0, i < opt.size() ? static_cast<bool>(opt[i]) : false});
   }
-  auto nav = std::make_shared<Nav2Navigator>(node);
+  auto nav = std::make_shared<Nav2Navigator>(node, gates);
   while (rclcpp::ok() && node->now().seconds() <= 0.0) { rclcpp::spin_some(node); std::this_thread::sleep_for(20ms); }
   patrol_bt::PatrolTree tree(cps, {"dock", dock_x, dock_y, 0.0, false}, s, nav);
   auto write = [&]() { std::ofstream f(log_path + ".tmp"); f << tree.log().to_json() << "\n"; f.close(); std::rename((log_path + ".tmp").c_str(), log_path.c_str()); };

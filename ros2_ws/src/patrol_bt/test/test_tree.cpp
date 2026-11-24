@@ -19,6 +19,8 @@ public:
   double close_at_s = -1;                    // from this time on, every goal to a listed key in `closed` fails
   std::vector<std::string> closed;
   int recovers = 0, cancels = 0;
+  double hold_from_s = -1, hold_to_s = -1;     // ready() is false in [hold_from_s, hold_to_s)
+  bool ready() const override { return !(hold_from_s >= 0 && t_ >= hold_from_s && t_ < hold_to_s); }
   std::vector<std::string> goals;
   void start_goto(double x, double y) override { key_ = k(x, y); goals.push_back(key_); began_ = t_; }
   void step() { t_ += 0.1; }
@@ -145,4 +147,41 @@ TEST(Patrol, TheLogIsJsonWithEveryField) {
   EXPECT_NE(j.find("\"finished\":true"), std::string::npos);
   EXPECT_NE(j.find("\"id\":\"B\",\"status\":\"visited\""), std::string::npos);
   EXPECT_NE(j.find("\"dock\":{\"id\":\"dock\""), std::string::npos);
+}
+
+TEST(Patrol, AHoldFromOutsideCancelsTheGoalWaitsAndResendsWithoutUsingUpAnAttempt) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hold_from_s = 1.0;                      // for example a five second LiDAR gap while driving to A
+  nav->hold_to_s = 6.0;
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[0].attempts, 1) << "the interrupted attempt does not count";
+  EXPECT_EQ(nav->cancels, 1);
+  EXPECT_GE(l.checkpoints[0].t_done_s, 6.0 + 2.0 - 0.3) << "A is reached only after the hold, travel takes 2 s";
+  EXPECT_EQ(l.dock.status, "visited");
+}
+
+TEST(Patrol, AHoldThatNeverEndsFailsTheAttemptsWithTheHoldTimeoutReason) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hold_from_s = 0.0;
+  nav->hold_to_s = 1e9;
+  Settings s;
+  s.max_hold_s = 10.0;
+  s.attempts = 2;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "skipped");
+  EXPECT_EQ(l.checkpoints[0].reason, "hold_timeout_after_0_attempts");
+  EXPECT_TRUE(l.finished);
+}
+
+TEST(Patrol, TheInspectMarginIsAddedOnlyToInspectsAboveZero) {
+  auto nav = std::make_shared<Scripted>();
+  Settings s;
+  s.inspect_margin_s = 1.0;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_GE(l.checkpoints[1].t_done_s - l.checkpoints[1].t_first_goal_s, 2.0 + 1.0 + 1.0 - 0.3);       // B: travel 2 + inspect 1 + margin 1
+  EXPECT_LE(l.checkpoints[0].t_done_s - l.checkpoints[0].t_first_goal_s, 2.0 + 0.5);                    // A: no inspect, no margin
 }

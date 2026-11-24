@@ -71,15 +71,16 @@ def step_mover(st, m, robot, dt):
 
 
 node = Node()
+kidnapped = []
 state = {"t": None, "placed": {}, "requests": 0, "failed": 0, "first_t": None, "robot": None, "trigger": {}}
 lock = threading.Lock()
 service = f"/world/{sc['world']}/set_pose"
 
 
-def set_pose(name, x, y, z):
+def set_pose(name, x, y, z, yaw=0.0):
     req = Pose()
     req.name, req.position.x, req.position.y, req.position.z = name, x, y, z
-    req.orientation.w = 1.0
+    req.orientation.z, req.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
     ok, rep = node.request(service, req, Pose, Boolean, 500)
     state["requests"] += 1
     if not (ok and rep.data):
@@ -145,6 +146,15 @@ try:
             x, y = step_mover(st, m, [robot["x"], robot["y"]] if robot else None, dt)
             moved[m["name"]] = moved.get(m["name"], 0.0) + math.dist(before, [x, y])
             set_pose(m["name"], x, y, m["z"])
+        for k in sc.get("kidnaps", []):                       # ticket 36: teleport the robot (the odometry does not follow)
+            if robot and not any(abs(d["t_planned"] - k["t"]) < 1e-9 for d in kidnapped) and t - t_start >= k["t"]:
+                import random
+                rng = random.Random(int(k["t"] * 1000))
+                far = [c for c in k["candidates"] if math.dist(c[:2], (robot["x"], robot["y"])) >= k["min_jump_m"]]
+                if far:
+                    c = far[rng.randrange(len(far))]
+                    if set_pose("patrol_bot", c[0], c[1], 0.15, c[2]):
+                        kidnapped.append({"t_planned": k["t"], "t": round(t, 3), "from": [round(robot["x"], 3), round(robot["y"], 3), round(robot["yaw"], 3)], "to": c})
         for b in sc["blocks"]:
             if b["name"] in state["placed"] or t - t_start < b["t"]:
                 continue
@@ -162,5 +172,5 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "placed": state["placed"], "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
+    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "placed": state["placed"], "kidnaps": kidnapped, "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
               open(args.out, "w"))

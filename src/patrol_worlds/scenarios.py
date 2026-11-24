@@ -52,6 +52,12 @@ def apply_scenario(world_dir, scenario):
         driver["blocks"].append({"name": "blocker", "t": scenario["t"], "pose": [x, y, 1.0], "mode": "at_time",
                                  "min_robot_distance": scenario.get("min_robot_distance", 2.5)})
         events.append({"type": "block", "t": scenario["t"], "pose": [x, y, 0.0], "size": size})
+    elif scenario["kind"] == "kidnap":
+        # ticket 36: the robot is picked up and put down somewhere else; the wheels, the IMU and the odometry know nothing about it.
+        # "candidates" are free poses [x, y, yaw] of the world (the caller takes them from the room stops); the driver picks one at least
+        # min_jump_m from where the robot is at that time, with a generator seeded by the event time, so the same scenario always picks the same place.
+        driver["kidnaps"] = [{"t": t, "candidates": scenario["candidates"], "min_jump_m": scenario.get("min_jump_m", 4.0)} for t in scenario["times"]]
+        events.extend({"type": "kidnap", "t": t} for t in scenario["times"])
     elif scenario["kind"] == "appear_ahead":
         size = scenario["size"]
         models += _model("blocker", [0.0, 0.0, HIDDEN_Z], size, 2.0)

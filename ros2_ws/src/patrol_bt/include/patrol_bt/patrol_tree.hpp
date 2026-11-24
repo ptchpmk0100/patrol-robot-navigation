@@ -36,6 +36,9 @@ public:
   virtual void cancel() = 0;
   virtual void recover() = 0;                                // clear costmaps etc. before a retry
   virtual double now_s() const = 0;                          // mission clock (simulated seconds)
+  // false while something outside the tree holds the robot still on purpose (the watchdog during a LiDAR gap, the localization recovery after a
+  // kidnap). The tree cancels the goal, waits without using up an attempt, and sends it again when this is true.
+  virtual bool ready() const { return true; }
 };
 
 struct CheckpointLog {
@@ -57,6 +60,8 @@ struct Settings {
   int attempts = 3;                    // goal attempts per checkpoint before it is skipped
   double goal_timeout_s = 150.0;       // one attempt may take this long (mission clock) before it is cancelled and counted as failed
   double time_limit_s = 600.0;         // the whole patrol
+  double max_hold_s = 180.0;           // longest wait for ready() before the attempt counts as failed ("hold_timeout")
+  double inspect_margin_s = 0.0;       // added to every inspect time that is above zero (the evaluator wants the robot inside the radius for the whole time)
 };
 
 class PatrolTree {
