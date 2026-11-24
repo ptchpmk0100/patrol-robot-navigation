@@ -32,6 +32,16 @@ public:
   void start_goto(double x, double y) override {
     status_ = patrol_bt::GoalStatus::kRunning;
     handle_.reset();
+    ++serial_;
+    pending_ = true;                    // sent from poll() as soon as the action server is discovered (a goal sent before that is lost)
+    pending_x_ = x;
+    pending_y_ = y;
+    try_send();
+  }
+  void try_send() {
+    if (!pending_ || !client_->action_server_is_ready()) { return; }
+    pending_ = false;
+    const double x = pending_x_, y = pending_y_;
     NavigateToPose::Goal goal;
     goal.pose.header.frame_id = "map";
     goal.pose.header.stamp = node_->now();
@@ -39,7 +49,6 @@ public:
     goal.pose.pose.position.y = y;
     goal.pose.pose.orientation.w = 1.0;
     rclcpp_action::Client<NavigateToPose>::SendGoalOptions opt;
-    ++serial_;
     const int mine = serial_;
     opt.goal_response_callback = [this, mine](const rclcpp_action::ClientGoalHandle<NavigateToPose>::SharedPtr & h) {
       if (mine != serial_) { return; }
@@ -51,9 +60,10 @@ public:
     };
     client_->async_send_goal(goal, opt);
   }
-  patrol_bt::GoalStatus poll() override { return status_; }
+  patrol_bt::GoalStatus poll() override { try_send(); return status_; }
   void cancel() override {
     ++serial_;                                   // late callbacks of the old goal are ignored
+    pending_ = false;
     if (handle_) { client_->async_cancel_goal(handle_); handle_.reset(); }
     status_ = patrol_bt::GoalStatus::kFailed;
   }
@@ -73,6 +83,8 @@ private:
   rclcpp_action::ClientGoalHandle<NavigateToPose>::SharedPtr handle_;
   patrol_bt::GoalStatus status_ = patrol_bt::GoalStatus::kRunning;
   int serial_ = 0;
+  bool pending_ = false;
+  double pending_x_ = 0, pending_y_ = 0;
 };
 
 int main(int argc, char ** argv) {
