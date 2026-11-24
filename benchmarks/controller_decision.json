@@ -1,0 +1,48 @@
+{
+ "rule": {
+  "max_cpu_ms_per_cycle": 25.0,
+  "max_time_ratio": 1.2
+ },
+ "rows": {
+  "rpp_shim": {
+   "runs": 18,
+   "run_pass_rate": 0.8888888888888888,
+   "worlds_all_pass": 4,
+   "collisions": 0,
+   "failed_starts": 1,
+   "aborted": 0,
+   "controller_ms_per_cycle": 8.281075134376323,
+   "mission_time_median": 99.877,
+   "clearance_worst": 0.14950191217153963
+  },
+  "mppi": {
+   "runs": 18,
+   "run_pass_rate": 1.0,
+   "worlds_all_pass": 6,
+   "collisions": 0,
+   "failed_starts": 0,
+   "aborted": 0,
+   "controller_ms_per_cycle": 13.07094569674371,
+   "mission_time_median": 121.148,
+   "clearance_worst": 0.1760075236778425
+  },
+  "dwb": {
+   "runs": 18,
+   "run_pass_rate": 0.7777777777777778,
+   "worlds_all_pass": 3,
+   "collisions": 0,
+   "failed_starts": 0,
+   "aborted": 0,
+   "controller_ms_per_cycle": 17.830153553650682,
+   "mission_time_median": 206.392,
+   "clearance_worst": 0.0
+  }
+ },
+ "baseline_controller": "rpp_shim",
+ "reasons": [
+  "real time: ok (CPU per cycle 13.07094569674371 ms against the 25.0 ms limit)",
+  "does not lose: ok (all-pass worlds 6 against 4, pass rate 1.000 against 0.889, collisions 0)",
+  "speed: NOT met (mission time ratio 1.2129719555052716 against 1.2)"
+ ],
+ "mppi_time_ratio": 1.2129719555052716
+}
