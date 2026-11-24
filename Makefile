@@ -109,6 +109,10 @@ check-planner-core:
 check-plugin-swap:
 	python3 tools/check_plugin_swap.py $(ARGS)
 
+.PHONY: check-voronoi
+check-voronoi: setup
+	PYTHONPATH=src .venv/bin/python tools/check_voronoi.py
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh

@@ -22,9 +22,15 @@ bakeoff = [
     "kiss-slam==0.0.2",
 ]
 
+# ticket 33: grid distance transform and skeleton for the Voronoi graph builder
+voronoi = [
+    "scipy>=1.13,<2",
+    "scikit-image>=0.24,<1",
+]
+
 [tool.uv]
 package = false
-default-groups = ["dev", "bakeoff"]
+default-groups = ["dev", "bakeoff", "voronoi"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
