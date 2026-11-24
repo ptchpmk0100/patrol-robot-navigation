@@ -39,8 +39,16 @@ cmp = compare(bt, ot)
 problems += cmp["problems"]
 
 
+def never_started(log):
+    """A failed start (the simulator side never came up) never configures the planner; it is reported in the table, not here."""
+    try:
+        return json.loads((log.parent / "stack_log.json").read_text()).get("result") in ("startup_timeout", "nav2_startup_failed")
+    except (OSError, ValueError):
+        return False
+
+
 def has_marker(folder):
-    logs = list(Path(folder).glob("gen_s*/run-*/launch.log"))
+    logs = [l for l in Path(folder).glob("gen_s*/run-*/launch.log") if not never_started(l)]
     return [l for l in logs if args.marker in l.read_text(errors="replace")], logs
 
 
