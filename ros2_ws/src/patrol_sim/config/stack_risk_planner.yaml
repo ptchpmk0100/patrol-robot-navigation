@@ -1,0 +1,10 @@
+# Stack configuration "risk_planner" (ticket 32): the baseline stack with the global planner swapped. Passed as nav_params:=this file; keys not named here keep
+# their value from nav2_patrol.yaml. The only difference to the baseline is the planner plugin name and its own tuning parameters.
+planner_server:
+  ros__parameters:
+    GridBased:
+      plugin: "patrol_risk_planner::RiskAwarePlanner"
+      clearance_weight: 4.0
+      clearance_safe_m: 1.0
+      dynamic_weight: 6.0
+      robot_speed: 0.4

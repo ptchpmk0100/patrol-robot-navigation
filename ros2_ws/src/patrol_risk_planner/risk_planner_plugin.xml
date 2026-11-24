@@ -1,0 +1,5 @@
+<library path="risk_planner_plugin">
+  <class name="patrol_risk_planner::RiskAwarePlanner" type="patrol_risk_planner::RiskAwarePlanner" base_class_type="nav2_core::GlobalPlanner">
+    <description>Risk-aware global planner: cost-aware A* with an explicit clearance term and a moving-obstacle term (core in risk_planner_core).</description>
+  </class>
+</library>
