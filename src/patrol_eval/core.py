@@ -15,6 +15,7 @@ Definitions (also the contract the later tickets rely on):
 import json, math
 
 from . import metrics
+from .idleness import idleness as _idleness
 
 SCHEMA = 1
 COLLISION_GAP_S = 0.2
@@ -209,4 +210,5 @@ def evaluate(spec, record_path):
             "in_order": in_order, "skipped": skipped, "unreachable": sorted(unreachable), "dock_unreachable": dock_unreachable, "dock_reached": dock_time is not None, "dock_time": dock_time,
             "mission_time": mission_time, "mission_time_moving": mission_time_moving, "time_limit_s": spec["time_limit_s"], "collisions": episodes,
             "collided_with": sorted(partners), "min_clearance": best, "path_length": path_length,
-            "record_rows": len(bot)}
+            "record_rows": len(bot),
+            "idleness": _idleness([c["id"] for c in spec["checkpoints"]], done_at, t0, bot[-1][0] if bot else t0)}

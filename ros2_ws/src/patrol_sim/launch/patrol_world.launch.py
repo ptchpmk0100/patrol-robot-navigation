@@ -81,6 +81,11 @@ def _build(context):
         raise RuntimeError(f"unknown mode {mode!r}")
     mission_cmd = ["python3", f"{lib}/mission.py", "--mission", mission_path, "--out", f"{run_dir}/stack_log.json",
                    "--hold-file", LaunchConfiguration("hold_file").perform(context)]
+    legs = LaunchConfiguration("legs").perform(context)
+    if legs:
+        mission_cmd += ["--legs", legs]
+    if LaunchConfiguration("bt").perform(context) == "true":
+        mission_cmd += ["--bt", "--bt-log", f"{run_dir}/bt_log.json"]
     if mode == "slam":
         mission_cmd += ["--save-map", f"{run_dir}/slam_map"]
         # ticket 47: the transform chain the stack believes (map to odom = SLAM correction, odom to base_link = odometry), for run_dir/pose_log.jsonl
@@ -160,6 +165,8 @@ def generate_launch_description():
         DeclareLaunchArgument("overlay_log", default_value="", description="if set, log the LiDAR scan and the planned path to this JSONL file"),
         DeclareLaunchArgument("fault_script", default_value="", description="fault runs: JSON fault script for the fault proxy (ticket 22)"),
         DeclareLaunchArgument("sensor_log", default_value="", description="if set, record the 3D point cloud and the IMU into this new folder (ticket 28, bake-off)"),
+        DeclareLaunchArgument("legs", default_value="", description="Voronoi patrol (ticket 34): route_legs.json for the mission runner"),
+        DeclareLaunchArgument("bt", default_value="false", description="patrol behaviour tree (ticket 35) instead of the waypoint follower"),
         DeclareLaunchArgument("hold_file", default_value="", description="nav2 mode: mission waits for this file to exist"),
         SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", [PathJoinSubstitution([share, "models"]), ":", PathJoinSubstitution([share, "models_fuel"])]),
         OpaqueFunction(function=_build),

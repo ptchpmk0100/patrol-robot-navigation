@@ -27,6 +27,8 @@ ap.add_argument("--showcase", action="store_true", help="run on the hand-built s
 ap.add_argument("--video", action="store_true", help="record the spectator camera (showcase only) into DIR/frames")
 ap.add_argument("--scenario", help="JSON file with a dynamic scenario for patrol_worlds.scenarios.apply_scenario")
 ap.add_argument("--mutant", choices=["ignore_obstacles"], help="broken stack for the fault check: empty map, fixed localization (mode nav2)")
+ap.add_argument("--voronoi", action="store_true", help="Voronoi patrol (ticket 34): route the legs along the Voronoi graph of the saved map")
+ap.add_argument("--bt", action="store_true", help="patrol behaviour tree (ticket 35) instead of the waypoint follower")
 ap.add_argument("--launch-arg", action="append", default=[], help="extra launch argument NAME:=VALUE (e.g. fault_script:=...)")
 args = ap.parse_args()
 run_dir = Path(args.run_dir).resolve()
@@ -57,6 +59,16 @@ if args.mutant:                              # empty map of the same size: the p
     (d / "map_start_frame.yaml").write_text((d / "map_start_frame.yaml").read_text().replace("image: map.pgm", "image: map_blank.pgm"))
     args.mode = "nav2"
     start = json.loads((d / "mission_start_frame.json").read_text())
+if args.voronoi:                             # offline step with the project's python (scipy, scikit-image); the ROS side only reads the JSON
+    legs_path = run_dir / "route_legs.json"
+    r = subprocess.run([str(Path(__file__).resolve().parent.parent / ".venv/bin/python"), str(Path(__file__).resolve().parent / "make_voronoi_legs.py"),
+                        "--map", str(d / "map_start_frame.yaml"), "--mission", str(d / "mission_start_frame.json"), "--out", str(legs_path)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"run_world_once: the Voronoi leg planner failed: {r.stderr[-400:]}")
+    args.launch_arg.append(f"legs:={legs_path}")
+if args.bt:
+    args.launch_arg.append("bt:=true")
 tag = f"{os.getpid()}-{args.seed}"
 env = dict(os.environ, GZ_PARTITION=f"w-{tag}", ROS_DOMAIN_ID=str(1 + (os.getpid() * 7 + args.seed) % 200))
 log = open(d.parent / "launch.log", "w")

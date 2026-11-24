@@ -22,6 +22,10 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--hold-file", help="optional: after Nav2 is active, wait (wall clock, at most 120 s) until this file exists "
                                     "before starting the mission clock; the harness uses it to inspect the idle stack")
 ap.add_argument("--managed", help="comma list of the lifecycle nodes to wait for (default: the Nav2 navigation set)")
+ap.add_argument("--legs", help="Voronoi patrol (ticket 34): JSON legs from tools/make_voronoi_legs.py; every leg is sent as NavigateThroughPoses (via points, then the stop)")
+ap.add_argument("--bt", action="store_true", help="patrol behaviour tree (ticket 35): patrol_bt_runner visits the checkpoints, retries, skips with a reason and docks")
+ap.add_argument("--bt-log", help="where patrol_bt_runner writes its log (default: next to --out)")
+ap.add_argument("--bt-attempts", type=int, default=3)
 ap.add_argument("--save-map", help="optional: when the mission has ended, save the current /map to PREFIX.pgm and PREFIX.yaml (mapping runs)")
 args = ap.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 spec = json.load(open(args.mission))
@@ -116,6 +120,74 @@ def start_nav2(nav, log):
     return f"Nav2 not active after {STARTUP_WALL_S:.0f} s (states {last_states})"
 
 
+def run_legs(nav, t_start):
+    """Voronoi patrol (ticket 34): one NavigateThroughPoses goal per leg, over the via points of route_legs.json, then the stop itself. A leg that fails
+    or has no route is recorded as missed and the patrol goes on with the next one (as the waypoint follower does with stop_on_failure false)."""
+    legs = json.load(open(args.legs))["legs"]
+    stops = [c["position"] for c in spec["checkpoints"]] + [spec["dock"]["position"]]
+    missed, outcomes = [], []
+    for i, (leg, stop) in enumerate(zip(legs, stops)):
+        if leg.get("unreachable"):
+            missed.append(i)
+            outcomes.append("no_route")
+            continue
+        poses = [pose(nav, v) for v in leg["via"]] + [pose(nav, stop)]
+        nav.goThroughPoses(poses)
+        timed_out = False
+        while not nav.isTaskComplete():
+            rclpy.spin_once(nav, timeout_sec=0.2)
+            if now_s(nav) - t_start > spec["time_limit_s"]:
+                nav.cancelTask()
+                timed_out = True
+                break
+        if timed_out:
+            log["result"] = "time_limit"
+            return None
+        r = nav.getResult()
+        outcomes.append(str(r))
+        if r != TaskResult.SUCCEEDED:
+            missed.append(i)
+        elif i < len(stops) - 1:                       # inspect: the spec asks for inspect_s inside the radius; the follower baseline waits 3 s
+            t_wait = now_s(nav)
+            while now_s(nav) - t_wait < 3.0:
+                rclpy.spin_once(nav, timeout_sec=0.1)
+    log.update(result=str(TaskResult.SUCCEEDED) if len(missed) < len(legs) else str(TaskResult.FAILED), missed_waypoints=missed, leg_outcomes=outcomes,
+               planner="voronoi")
+    return TaskResult.SUCCEEDED if not missed else TaskResult.FAILED
+
+
+def run_bt(nav, t_start):
+    """Patrol behaviour tree (ticket 35): patrol_bt_runner is a separate process; its log says what happened to every stop."""
+    import subprocess
+    cps = spec["checkpoints"]
+    q = lambda xs: "[" + ",".join(xs) + "]"                                              # noqa: E731 - a YAML list for ros2 run -p
+    log_path = args.bt_log or (args.out + ".bt.json")
+    cmd = ["ros2", "run", "patrol_bt", "patrol_bt_runner", "--ros-args", "-p", "use_sim_time:=true",
+           "-p", "ids:=" + q(f"'{c['id']}'" for c in cps), "-p", "xs:=" + q(repr(float(c["position"][0])) for c in cps),
+           "-p", "ys:=" + q(repr(float(c["position"][1])) for c in cps), "-p", "inspect_s:=" + q(repr(float(c.get("inspect_s", 0.0)) + 1.0 if c.get("inspect_s", 0.0) > 0 else 0.0) for c in cps),
+           "-p", "optional:=" + q("true" if c.get("optional") else "false" for c in cps),
+           "-p", f"dock_x:={float(spec['dock']['position'][0])!r}", "-p", f"dock_y:={float(spec['dock']['position'][1])!r}",
+           "-p", f"attempts:={args.bt_attempts}", "-p", f"time_limit_s:={float(spec['time_limit_s'])!r}", "-p", f"log_path:={log_path}"]
+    proc = subprocess.Popen(cmd)
+    while proc.poll() is None:
+        rclpy.spin_once(nav, timeout_sec=0.2)
+        if now_s(nav) - t_start > spec["time_limit_s"] + 60:       # the runner stops itself at the time limit; this is the backstop
+            proc.terminate()
+            log["result"] = "time_limit"
+            return None
+    try:
+        bt = json.load(open(log_path))
+    except Exception as e:                                         # noqa: BLE001
+        log.update(result="bt_log_unreadable", reason=str(e))
+        return None
+    missed = [i for i, c in enumerate(bt["checkpoints"]) if c["status"] != "visited"]
+    if bt["dock"]["status"] != "visited":
+        missed.append(len(cps))
+    log.update(bt=bt, missed_waypoints=missed, planner="patrol_bt",
+               result=str(TaskResult.SUCCEEDED) if bt["finished"] and bt["dock"]["status"] == "visited" else str(TaskResult.FAILED))
+    return TaskResult.SUCCEEDED if bt["finished"] and not missed else TaskResult.FAILED
+
+
 def main():
     rclpy.init(args=sys.argv)
     nav = BasicNavigator()
@@ -150,22 +222,27 @@ def main():
                checkpoints=[c["id"] for c in spec["checkpoints"]])
     flush()
 
-    goals = [pose(nav, c["position"]) for c in spec["checkpoints"]] + [pose(nav, spec["dock"]["position"])]
-    nav.followWaypoints(goals)
     result = None
-    while not nav.isTaskComplete():
-        rclpy.spin_once(nav, timeout_sec=0.2)
-        if now_s(nav) - t_start > spec["time_limit_s"]:
-            nav.cancelTask()
-            log["result"] = "time_limit"
-            break
-    if "result" not in log:
-        result = nav.getResult()
-        log["result"] = str(result)
-        try:                                       # the follower reports SUCCEEDED even when it skipped waypoints
-            log["missed_waypoints"] = [m.index for m in nav.result_future.result().result.missed_waypoints]
-        except Exception as e:                     # noqa: BLE001 - informational; the evaluator is the judge
-            log["missed_waypoints"] = f"unreadable: {e}"
+    if args.bt:
+        result = run_bt(nav, t_start)
+    elif args.legs:
+        result = run_legs(nav, t_start)
+    else:
+        goals = [pose(nav, c["position"]) for c in spec["checkpoints"]] + [pose(nav, spec["dock"]["position"])]
+        nav.followWaypoints(goals)
+        while not nav.isTaskComplete():
+            rclpy.spin_once(nav, timeout_sec=0.2)
+            if now_s(nav) - t_start > spec["time_limit_s"]:
+                nav.cancelTask()
+                log["result"] = "time_limit"
+                break
+        if "result" not in log:
+            result = nav.getResult()
+            log["result"] = str(result)
+            try:                                       # the follower reports SUCCEEDED even when it skipped waypoints
+                log["missed_waypoints"] = [m.index for m in nav.result_future.result().result.missed_waypoints]
+            except Exception as e:                     # noqa: BLE001 - informational; the evaluator is the judge
+                log["missed_waypoints"] = f"unreadable: {e}"
     log["mission_end_sim_t"] = now_s(nav)
     flush()
     if args.save_map:
