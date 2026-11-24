@@ -20,11 +20,13 @@ from patrol_worlds import generated as g  # noqa: E402
 
 MIN_WORLDS, MIN_REPEATS = 20, 5
 ap = argparse.ArgumentParser()
+ap.add_argument("--min-worlds", type=int, default=MIN_WORLDS, help="the minimum number of worlds this table must have (the sealed set of ticket 39 has fewer than the development set)")
 ap.add_argument("--worlds", type=int, default=MIN_WORLDS)
 ap.add_argument("--repeats", type=int, default=MIN_REPEATS)
 ap.add_argument("--seed-start", type=int, default=100)
 ap.add_argument("--parallel", type=int, default=2, help="simulators at the same time; 3 gave 9 start-up failures in 100 runs, 2 gave 1 in 200 (tickets 21, 23)")
 ap.add_argument("--cap-s", type=float, default=420.0, help="wall-clock cap per run")
+ap.add_argument("--seed-list", help="comma list of world seeds instead of --worlds consecutive seeds from --seed-start (the sealed set of ticket 39)")
 ap.add_argument("--smoke", action="store_true")
 ap.add_argument("--store-baseline", action="store_true")
 ap.add_argument("--out", help="output folder (default outputs/benchmarks/dev-<time>)")
@@ -35,9 +37,11 @@ if args.store_baseline and args.smoke:
 out = Path(args.out) if args.out else ROOT / "outputs" / "benchmarks" / f"dev-{time.strftime('%Y%m%d-%H%M%S')}"
 out.mkdir(parents=True, exist_ok=False)
 fails = []
-if not args.smoke and (args.worlds < MIN_WORLDS or args.repeats < MIN_REPEATS):
-    fails.append(f"{args.worlds} worlds x {args.repeats} repeats is below the minimum {MIN_WORLDS} x {MIN_REPEATS}")
-seeds = list(range(args.seed_start, args.seed_start + args.worlds))
+seeds = [int(x) for x in args.seed_list.split(",")] if args.seed_list else list(range(args.seed_start, args.seed_start + args.worlds))
+if args.seed_list:
+    args.worlds = len(seeds)
+if not args.smoke and (args.worlds < args.min_worlds or args.repeats < MIN_REPEATS):
+    fails.append(f"{args.worlds} worlds x {args.repeats} repeats is below the minimum {args.min_worlds} x {MIN_REPEATS}")
 for s in seeds:                                     # world spec for the evaluator, written once per seed before any run
     g.write_world(g.generate(s), out / "worlds")
 
@@ -96,7 +100,7 @@ total = {"worlds": len(worlds), "repeats": args.repeats, "runs": len(allrows),
          "idle_fraction_median": med([w["idle_fraction_median"] for w in worlds]), "path_ratio_median": med([w["path_ratio_median"] for w in worlds]),
          "collisions_total": sum(w["collisions_total"] for w in worlds), "controller_ms_per_cycle_median": med([w["controller_ms_per_cycle"] for w in worlds]),
          "planner_ms_per_cycle_median": med([w["planner_ms_per_cycle"] for w in worlds]), "amcl_ms_per_scan_median": med([w["amcl_ms_per_scan"] for w in worlds]),
-         "wall_s": round(wall), "parallel": args.parallel, "seeds": [seeds[0], seeds[-1]]}
+         "wall_s": round(wall), "parallel": args.parallel, "seeds": [seeds[0], seeds[-1]], "seed_list": seeds}
 if total["runs"] != args.worlds * args.repeats:
     fails.append(f"{total['runs']} runs in the table, {args.worlds * args.repeats} planned")
 table = {"schema": 1, "kind": "dev_benchmark_baseline", "stack": "nav2_baseline (AMCL + EKF, true saved map)", "total": total, "worlds": worlds}

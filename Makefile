@@ -125,6 +125,10 @@ check-kidnap:
 check-safety:
 	bash tools/run_ros_tool.sh tools/check_safety.py $(ARGS)
 
+.PHONY: check-benchmark-sealed
+check-benchmark-sealed:
+	python3 tools/sealed_benchmark.py check
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
