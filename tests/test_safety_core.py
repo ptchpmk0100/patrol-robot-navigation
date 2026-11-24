@@ -80,3 +80,12 @@ def test_hit_ratio_counts_endpoints_on_or_next_to_walls_and_misses_outside():
                     [5.0, 5.0]])      # outside the map: a miss
     assert hit_ratio(d, 0.1, 0.0, 0.0, pts) == 0.5
     assert hit_ratio(d, 0.1, 0.0, 0.0, np.zeros((0, 2))) is None
+
+
+def test_a_process_that_has_not_started_yet_is_not_dead():
+    w = Watchdog(["ctl"], {})
+    assert feed(w, 0.0, procs=()) == "ok"
+    assert feed(w, 30.0, procs=()) == "ok"                      # the stack is still starting
+    assert feed(w, 31.0, procs=("ctl",)) == "ok"
+    assert feed(w, 40.0, procs=()) == "ok"
+    assert feed(w, 40.5, procs=()) == "node_dead"               # seen once, now gone

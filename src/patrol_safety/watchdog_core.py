@@ -18,13 +18,17 @@ class Watchdog:
     _missing_since: dict = field(default_factory=dict)
     _fresh_since: float = None
     _dead: set = field(default_factory=set)
+    _seen: set = field(default_factory=set)             # a process is supervised only after it has been seen once (the stack is still starting)
 
     def update(self, now, running_processes, last_stream_times):
         """running_processes: set of names present now; last_stream_times: stream name -> time of the last message (None if never).
         Returns the state after this update ('ok' lets commands through, anything else stops the robot)."""
         for p in self.processes:
             if p in running_processes:
+                self._seen.add(p)
                 self._missing_since.pop(p, None)
+            elif p not in self._seen:
+                continue
             elif p not in self._missing_since:
                 self._missing_since[p] = now
             elif now - self._missing_since[p] >= self.process_grace_s and p not in self._dead:
