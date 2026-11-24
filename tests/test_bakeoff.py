@@ -182,3 +182,34 @@ def test_the_committed_rule_file_is_valid_and_names_the_first_candidates():
     rule = rulemod.load_rule(ROOT)
     assert rule["seeds"] == [1, 2, 3] and {"kiss-icp", "rko-lio"} <= set(rule["candidates"])
     assert rule["real_time"]["min_real_time_factor"] > 0 and rule["tie"]["margin_m"] > 0
+
+
+def _summary(root, stamp, cands, dev=False):
+    d = root / stamp
+    d.mkdir(parents=True)
+    (d / "summary.json").write_text(json.dumps({"dev": dev, "candidates": cands}))
+
+
+def test_extra_check_wants_a_result_or_a_failure_with_error_text(tmp_path):
+    from patrol_bakeoff.extra import check_extra
+    row = {"ate_rmse": 0.3, "real_time_factor": 9.0, "cpu_cores": 0.5}
+    res = tmp_path / "outputs/bakeoff"
+    _summary(res, "20261124-100000", {"kiss-slam": {"1": row, "2": row, "3": row}})
+    (tmp_path / "acceptance").mkdir()
+    problems, status = check_extra(tmp_path, ["kiss-slam", "fast-lio2"], [1, 2, 3])
+    assert status == {"kiss-slam": "result 20261124-100000"} and "fast-lio2: neither a result" in problems[0]
+    (tmp_path / "acceptance/bakeoff_build_failures.json").write_text(json.dumps({"fast-lio2": {"command": "colcon build", "error_text": "  "}}))
+    assert "no command or no error text" in check_extra(tmp_path, ["fast-lio2"], [1, 2, 3])[0][0]
+    (tmp_path / "acceptance/bakeoff_build_failures.json").write_text(json.dumps({"fast-lio2": {"command": "colcon build", "error_text": "fatal error: x.h: No such file"}}))
+    assert check_extra(tmp_path, ["kiss-slam", "fast-lio2"], [1, 2, 3]) == ([], {"kiss-slam": "result 20261124-100000", "fast-lio2": "build failure recorded"})
+
+
+def test_extra_check_rejects_an_incomplete_result_and_ignores_dev_runs(tmp_path):
+    from patrol_bakeoff.extra import check_extra
+    row = {"ate_rmse": 0.3, "real_time_factor": 9.0, "cpu_cores": 0.5}
+    res = tmp_path / "outputs/bakeoff"
+    _summary(res, "20261124-100000", {"kiss-slam": {"1": row, "2": {**row, "ate_rmse": None}, "3": row}})
+    _summary(res, "20261124-110000", {"fast-lio2": {"1": row, "2": row, "3": row}}, dev=True)
+    problems, status = check_extra(tmp_path, ["kiss-slam", "fast-lio2"], [1, 2, 3])
+    assert "lacks a complete row for seeds ['2']" in problems[0] or "lacks a complete row for seeds [2]" in problems[0]
+    assert "fast-lio2: neither a result" in problems[1] and status == {}

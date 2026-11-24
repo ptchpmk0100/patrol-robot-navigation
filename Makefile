@@ -97,6 +97,10 @@ check-mapping:
 check-bakeoff:
 	bash tools/run_bakeoff_check.sh
 
+.PHONY: check-bakeoff-extra
+check-bakeoff-extra:
+	python3 tools/check_bakeoff_extra.py
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
