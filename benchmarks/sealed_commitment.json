@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "created": "2026-11-24 21:44:32",
+ "worlds": 10,
+ "repeats": 5,
+ "seeds_sha256": "f347f5c9131c3b50499821382db626a8c059ed41546bc2d6f6c5ee616f699d61",
+ "stacks": [
+  "baseline",
+  "risk_planner",
+  "voronoi"
+ ],
+ "tag": "sealed-stack-v1",
+ "note": "the seeds are stored in .sealed/seeds.json (not in git) and revealed in the results folder after the run"
+}
