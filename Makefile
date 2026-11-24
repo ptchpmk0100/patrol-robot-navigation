@@ -113,6 +113,10 @@ check-plugin-swap:
 check-voronoi: setup
 	PYTHONPATH=src .venv/bin/python tools/check_voronoi.py
 
+.PHONY: check-controllers
+check-controllers:
+	bash -c 'source /opt/ros/jazzy/setup.bash && source ros2_ws/install/setup.bash && PYTHONPATH=src python3 tools/check_controllers.py $(ARGS)'
+
 .PHONY: check-localization
 check-localization:
 	bash tools/run_localization_check.sh
