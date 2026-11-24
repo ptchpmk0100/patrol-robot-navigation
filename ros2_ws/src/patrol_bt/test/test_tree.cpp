@@ -1,0 +1,148 @@
+// check-bt, part 1 (ticket 35): the patrol tree on scripted scenarios, no simulator. Each scenario states the expected log as literals.
+#include <gtest/gtest.h>
+
+#include <map>
+
+#include "patrol_bt/patrol_tree.hpp"
+
+using namespace patrol_bt;
+
+namespace {
+
+// A scripted robot: every goal takes `travel_s` of mission time; goals to listed points fail (immediately) or hang; the clock advances 0.1 s per tick (step()).
+class Scripted : public Navigator {
+public:
+  double travel_s = 2.0;
+  std::map<std::string, int> fail_first;     // key "x,y": the first N goals there fail, later ones succeed
+  std::vector<std::string> hang;             // goals here never finish
+  std::vector<std::string> always_fail;
+  double close_at_s = -1;                    // from this time on, every goal to a listed key in `closed` fails
+  std::vector<std::string> closed;
+  int recovers = 0, cancels = 0;
+  std::vector<std::string> goals;
+  void start_goto(double x, double y) override { key_ = k(x, y); goals.push_back(key_); began_ = t_; }
+  void step() { t_ += 0.1; }
+  GoalStatus poll() override {
+    if (in(hang, key_)) { return GoalStatus::kRunning; }
+    if (in(always_fail, key_) || (close_at_s >= 0 && t_ >= close_at_s && in(closed, key_))) { return GoalStatus::kFailed; }
+    auto it = fail_first.find(key_);
+    if (it != fail_first.end() && it->second > 0) { --it->second; return GoalStatus::kFailed; }
+    return t_ - began_ >= travel_s ? GoalStatus::kSucceeded : GoalStatus::kRunning;
+  }
+  void cancel() override { ++cancels; }
+  void recover() override { ++recovers; }
+  double now_s() const override { return t_; }
+  static std::string k(double x, double y) { return std::to_string(static_cast<int>(x)) + "," + std::to_string(static_cast<int>(y)); }
+private:
+  static bool in(const std::vector<std::string> & v, const std::string & s) { return std::find(v.begin(), v.end(), s) != v.end(); }
+  double t_ = 0, began_ = 0;
+  std::string key_;
+};
+
+std::vector<Checkpoint> three() { return {{"A", 1, 0, 0.0, false}, {"B", 2, 0, 1.0, false}, {"C", 3, 0, 0.0, true}}; }
+Checkpoint dock() { return {"dock", 0, 0, 0.0, false}; }
+
+// run until the tree ends (bounded)
+const PatrolLog & run(PatrolTree & t, Scripted & nav) {
+  for (int i = 0; i < 20000; ++i) {
+    nav.step();
+    if (t.tick()) { break; }
+  }
+  return t.log();
+}
+
+}  // namespace
+
+TEST(Patrol, EverythingReachableVisitsAllInOrderAndEndsAtTheDock) {
+  auto nav = std::make_shared<Scripted>();
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_TRUE(l.finished);
+  for (const auto & c : l.checkpoints) { EXPECT_EQ(c.status, "visited") << c.id; EXPECT_EQ(c.attempts, 1) << c.id; }
+  EXPECT_EQ(l.dock.status, "visited");
+  EXPECT_EQ(nav->goals, (std::vector<std::string>{"1,0", "2,0", "3,0", "0,0"}));
+  EXPECT_LT(l.checkpoints[0].t_done_s, l.checkpoints[1].t_done_s);
+  EXPECT_LT(l.checkpoints[2].t_done_s, l.dock.t_done_s);
+}
+
+TEST(Patrol, InspectWaitsItsTimeOnTheMissionClock) {
+  auto nav = std::make_shared<Scripted>();
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  // B: goal ends at about 2 s after A (travel 2 s each plus A's visit), inspect 1 s: B is done at least 1 s after its goal succeeded
+  EXPECT_GE(l.checkpoints[1].t_done_s - l.checkpoints[1].t_first_goal_s, 2.0 + 1.0 - 0.3);
+}
+
+TEST(Patrol, AnUnreachableCheckpointIsSkippedWithAReasonAfterTheAttemptsAndThePatrolGoesOn) {
+  auto nav = std::make_shared<Scripted>();
+  nav->always_fail = {"2,0"};
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[1].status, "skipped");
+  EXPECT_EQ(l.checkpoints[1].reason, "navigation_failed_after_3_attempts");
+  EXPECT_EQ(l.checkpoints[1].attempts, 3);
+  EXPECT_EQ(nav->recovers, 3 + 1 + 1 + 1) << "a recovery before every attempt";
+  EXPECT_EQ(l.checkpoints[2].status, "visited");
+  EXPECT_EQ(l.dock.status, "visited") << "the mission still ends at the dock";
+}
+
+TEST(Patrol, ATransientFailureIsRetriedAndTheCheckpointIsVisited) {
+  auto nav = std::make_shared<Scripted>();
+  nav->fail_first["2,0"] = 1;
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[1].status, "visited");
+  EXPECT_EQ(l.checkpoints[1].attempts, 2);
+}
+
+TEST(Patrol, AGoalThatNeverFinishesIsCancelledAtTheTimeoutAndCountsAsAFailure) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hang = {"1,0"};
+  Settings s;
+  s.attempts = 2;
+  s.goal_timeout_s = 5.0;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "skipped");
+  EXPECT_EQ(l.checkpoints[0].reason, "goal_timeout_after_2_attempts");
+  EXPECT_EQ(nav->cancels, 2);
+  EXPECT_EQ(l.dock.status, "visited");
+}
+
+TEST(Patrol, ACorridorThatClosesLeavesLaterStopsSkippedAndEachOneHasItsReason) {
+  auto nav = std::make_shared<Scripted>();
+  nav->close_at_s = 3.0;                       // after A is visited, the way to B, C and the dock closes
+  nav->closed = {"2,0", "3,0", "0,0"};
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[1].status, "skipped");
+  EXPECT_EQ(l.checkpoints[2].status, "skipped");
+  EXPECT_EQ(l.dock.status, "skipped");
+  EXPECT_EQ(l.dock.reason, "navigation_failed_after_3_attempts");
+  EXPECT_TRUE(l.finished) << "a closed corridor must end the patrol, not hang it";
+}
+
+TEST(Patrol, TheTimeLimitEndsThePatrolAndEverythingLeftIsSkippedWithTheTimeLimitReason) {
+  auto nav = std::make_shared<Scripted>();
+  nav->travel_s = 4.0;
+  Settings s;
+  s.time_limit_s = 6.0;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_TRUE(l.finished);
+  EXPECT_EQ(l.checkpoints[0].status, "visited");
+  EXPECT_EQ(l.checkpoints[1].status, "skipped");
+  EXPECT_EQ(l.checkpoints[1].reason, "time_limit");
+  EXPECT_EQ(l.dock.reason, "time_limit");
+}
+
+TEST(Patrol, TheLogIsJsonWithEveryField) {
+  auto nav = std::make_shared<Scripted>();
+  PatrolTree t(three(), dock(), Settings{}, nav);
+  const std::string j = run(t, *nav).to_json();
+  EXPECT_NE(j.find("\"finished\":true"), std::string::npos);
+  EXPECT_NE(j.find("\"id\":\"B\",\"status\":\"visited\""), std::string::npos);
+  EXPECT_NE(j.find("\"dock\":{\"id\":\"dock\""), std::string::npos);
+}

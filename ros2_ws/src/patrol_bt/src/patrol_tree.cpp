@@ -1,0 +1,179 @@
+#include "patrol_bt/patrol_tree.hpp"
+
+#include <sstream>
+
+#include "behaviortree_cpp/bt_factory.h"
+
+namespace patrol_bt {
+
+namespace {
+
+std::string esc(const std::string & s) {
+  std::string o;
+  for (char c : s) { if (c == '"' || c == '\\') { o += '\\'; } o += c; }
+  return o;
+}
+void write_cp(std::ostringstream & o, const CheckpointLog & c) {
+  o << "{\"id\":\"" << esc(c.id) << "\",\"status\":\"" << c.status << "\",\"reason\":\"" << esc(c.reason) << "\",\"attempts\":" << c.attempts
+    << ",\"t_first_goal_s\":" << c.t_first_goal_s << ",\"t_done_s\":" << c.t_done_s << "}";
+}
+
+// everything the nodes share
+struct Context {
+  std::vector<Checkpoint> cps;
+  Checkpoint dock;
+  Settings settings;
+  std::shared_ptr<Navigator> nav;
+  PatrolLog log;
+  std::map<int, std::string> last_failure;
+  double t0 = 0;
+  CheckpointLog & entry(int i) { return i < 0 ? log.dock : log.checkpoints[static_cast<size_t>(i)]; }
+  const Checkpoint & target(int i) const { return i < 0 ? dock : cps[static_cast<size_t>(i)]; }
+  bool out_of_time() const { return nav->now_s() - t0 > settings.time_limit_s; }
+};
+
+class Recover : public BT::SyncActionNode {
+public:
+  Recover(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::SyncActionNode(n, c), ctx_(ctx) {}
+  static BT::PortsList providedPorts() { return {}; }
+  BT::NodeStatus tick() override { ctx_->nav->recover(); return BT::NodeStatus::SUCCESS; }
+private:
+  Context * ctx_;
+};
+
+class GoTo : public BT::StatefulActionNode {
+public:
+  GoTo(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::StatefulActionNode(n, c), ctx_(ctx) {}
+  static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
+  BT::NodeStatus onStart() override {
+    cp_ = getInput<int>("cp").value();
+    CheckpointLog & e = ctx_->entry(cp_);
+    if (ctx_->out_of_time()) { ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    ++e.attempts;
+    if (e.t_first_goal_s < 0) { e.t_first_goal_s = ctx_->nav->now_s() - ctx_->t0; }
+    started_ = ctx_->nav->now_s();
+    ctx_->nav->start_goto(ctx_->target(cp_).x, ctx_->target(cp_).y);
+    return BT::NodeStatus::RUNNING;
+  }
+  BT::NodeStatus onRunning() override {
+    const GoalStatus s = ctx_->nav->poll();
+    if (s == GoalStatus::kSucceeded) { return BT::NodeStatus::SUCCESS; }
+    if (s == GoalStatus::kFailed) { ctx_->last_failure[cp_] = "navigation_failed"; return BT::NodeStatus::FAILURE; }
+    if (ctx_->out_of_time()) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    if (ctx_->nav->now_s() - started_ > ctx_->settings.goal_timeout_s) {
+      ctx_->nav->cancel();
+      ctx_->last_failure[cp_] = "goal_timeout";
+      return BT::NodeStatus::FAILURE;
+    }
+    return BT::NodeStatus::RUNNING;
+  }
+  void onHalted() override { ctx_->nav->cancel(); }
+private:
+  Context * ctx_;
+  double started_ = 0;
+  int cp_ = 0;
+};
+
+class Inspect : public BT::StatefulActionNode {
+public:
+  Inspect(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::StatefulActionNode(n, c), ctx_(ctx) {}
+  static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
+  BT::NodeStatus onStart() override {
+    cp_ = getInput<int>("cp").value();
+    started_ = ctx_->nav->now_s();
+    return ctx_->target(cp_).inspect_s <= 0 ? done() : BT::NodeStatus::RUNNING;
+  }
+  BT::NodeStatus onRunning() override {
+    return ctx_->nav->now_s() - started_ >= ctx_->target(cp_).inspect_s ? done() : BT::NodeStatus::RUNNING;
+  }
+  void onHalted() override {}
+private:
+  BT::NodeStatus done() {
+    CheckpointLog & e = ctx_->entry(cp_);
+    e.status = "visited";
+    e.t_done_s = ctx_->nav->now_s() - ctx_->t0;
+    return BT::NodeStatus::SUCCESS;
+  }
+  Context * ctx_;
+  double started_ = 0;
+  int cp_ = 0;
+};
+
+class Skip : public BT::SyncActionNode {
+public:
+  Skip(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::SyncActionNode(n, c), ctx_(ctx) {}
+  static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
+  BT::NodeStatus tick() override {
+    const int cp = getInput<int>("cp").value();
+    CheckpointLog & e = ctx_->entry(cp);
+    const std::string why = ctx_->last_failure.count(cp) ? ctx_->last_failure[cp] : "not_attempted";
+    e.status = "skipped";
+    e.reason = why == "time_limit" ? why : why + "_after_" + std::to_string(e.attempts) + "_attempts";
+    e.t_done_s = ctx_->nav->now_s() - ctx_->t0;
+    return BT::NodeStatus::SUCCESS;                // a skip is a handled outcome: the patrol goes on
+  }
+private:
+  Context * ctx_;
+};
+
+std::string leg(int cp, int attempts) {
+  const std::string c = std::to_string(cp);
+  return "<Fallback>"
+         "<Sequence><RetryUntilSuccessful num_attempts=\"" + std::to_string(attempts) + "\"><Sequence><Recover/><GoTo cp=\"" + c + "\"/></Sequence></RetryUntilSuccessful>"
+         "<Inspect cp=\"" + c + "\"/></Sequence>"
+         "<Skip cp=\"" + c + "\"/></Fallback>";
+}
+
+}  // namespace
+
+struct PatrolTree::Impl {
+  Context ctx;
+  BT::BehaviorTreeFactory factory;
+  BT::Tree tree;
+  bool started = false;
+};
+
+PatrolTree::PatrolTree(std::vector<Checkpoint> checkpoints, Checkpoint dock, Settings settings, std::shared_ptr<Navigator> nav)
+: impl_(new Impl) {
+  Context & c = impl_->ctx;
+  c.cps = std::move(checkpoints);
+  c.dock = std::move(dock);
+  c.settings = settings;
+  c.nav = std::move(nav);
+  for (const auto & cp : c.cps) { CheckpointLog l; l.id = cp.id; c.log.checkpoints.push_back(l); }
+  c.log.dock.id = c.dock.id.empty() ? "dock" : c.dock.id;
+  Context * raw = &c;
+  impl_->factory.registerBuilder<Recover>("Recover", [raw](const std::string & n, const BT::NodeConfig & cfg) { return std::make_unique<Recover>(n, cfg, raw); });
+  impl_->factory.registerBuilder<GoTo>("GoTo", [raw](const std::string & n, const BT::NodeConfig & cfg) { return std::make_unique<GoTo>(n, cfg, raw); });
+  impl_->factory.registerBuilder<Inspect>("Inspect", [raw](const std::string & n, const BT::NodeConfig & cfg) { return std::make_unique<Inspect>(n, cfg, raw); });
+  impl_->factory.registerBuilder<Skip>("Skip", [raw](const std::string & n, const BT::NodeConfig & cfg) { return std::make_unique<Skip>(n, cfg, raw); });
+  std::string body;
+  for (size_t i = 0; i < c.cps.size(); ++i) { body += leg(static_cast<int>(i), c.settings.attempts); }
+  body += leg(-1, c.settings.attempts);          // the dock is the last stop; a failed dock is recorded as skipped with its reason
+  const std::string xml = "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Patrol\"><Sequence>" + body + "</Sequence></BehaviorTree></root>";
+  impl_->tree = impl_->factory.createTreeFromText(xml);
+}
+
+PatrolTree::~PatrolTree() = default;
+
+bool PatrolTree::tick() {
+  if (!impl_->started) { impl_->ctx.t0 = impl_->ctx.nav->now_s(); impl_->started = true; }
+  const BT::NodeStatus s = impl_->tree.tickOnce();
+  if (s != BT::NodeStatus::RUNNING) { impl_->ctx.log.finished = true; return true; }
+  return false;
+}
+
+const PatrolLog & PatrolTree::log() const { return impl_->ctx.log; }
+
+std::string PatrolLog::to_json() const {
+  std::ostringstream o;
+  o.precision(6);
+  o << "{\"finished\":" << (finished ? "true" : "false") << ",\"checkpoints\":[";
+  for (size_t i = 0; i < checkpoints.size(); ++i) { if (i) { o << ","; } write_cp(o, checkpoints[i]); }
+  o << "],\"dock\":";
+  write_cp(o, dock);
+  o << "}";
+  return o.str();
+}
+
+}  // namespace patrol_bt
