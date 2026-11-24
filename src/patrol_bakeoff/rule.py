@@ -73,3 +73,15 @@ def decide(per_candidate, rule):
         near = [r for r in scored if r[1] - best <= rule["tie"]["margin_m"]]
         winner = min(near, key=lambda r: r[2])[0]
     return {"eligible": [r[0] for r in scored], "disqualified": disq, "winner": winner, "ranking": scored}
+
+
+def glim_status(decision, rule, all_candidates):
+    """The rule adds glim only if every candidate fails the real-time test or has a mean error above max_useful_ate_m.
+    Returns "triggered", "not triggered" or "undetermined: <candidates without a result>"."""
+    missing = [c for c in all_candidates if c not in decision["eligible"] and c not in decision["disqualified"]]
+    if missing:
+        return f"undetermined: {', '.join(missing)} without a result"
+    if not decision["eligible"]:
+        return "triggered"
+    best_mean = min(m for _, m, _ in decision["ranking"])
+    return "triggered" if best_mean > rule["max_useful_ate_m"] else "not triggered"

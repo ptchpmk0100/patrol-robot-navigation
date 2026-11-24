@@ -213,3 +213,14 @@ def test_extra_check_rejects_an_incomplete_result_and_ignores_dev_runs(tmp_path)
     problems, status = check_extra(tmp_path, ["kiss-slam", "fast-lio2"], [1, 2, 3])
     assert "lacks a complete row for seeds ['2']" in problems[0] or "lacks a complete row for seeds [2]" in problems[0]
     assert "fast-lio2: neither a result" in problems[1] and status == {}
+
+
+def test_glim_step_is_triggered_only_when_every_candidate_is_inadequate_and_none_is_missing():
+    rule = {**RULE, "max_useful_ate_m": 0.30}
+    good = rulemod.decide({"a": {1: res(0.20), 2: res(0.20)}, "b": {1: res(0.50), 2: res(0.50)}}, rule)
+    assert rulemod.glim_status(good, rule, ["a", "b"]) == "not triggered"
+    bad = rulemod.decide({"a": {1: res(0.40), 2: res(0.40)}, "b": {1: res(0.50), 2: res(0.50)}}, rule)
+    assert rulemod.glim_status(bad, rule, ["a", "b"]) == "triggered"
+    assert rulemod.glim_status(bad, rule, ["a", "b", "c"]) == "undetermined: c without a result"
+    slow = rulemod.decide({"a": {1: res(0.1, rtf=1.0), 2: res(0.1)}}, rule)
+    assert rulemod.glim_status(slow, rule, ["a"]) == "triggered"

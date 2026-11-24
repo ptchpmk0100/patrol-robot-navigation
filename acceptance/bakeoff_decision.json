@@ -1,0 +1,31 @@
+{
+ "rule_sha256": "820e89ab5a60aad90b313d25ebda8ff312d4a19af4b83fdcaf93f9e1ab68ba3d",
+ "winner": "rko-lio",
+ "ranking": [
+  [
+   "rko-lio",
+   0.38551566666666665,
+   0.045000000000000005
+  ],
+  [
+   "kiss-icp",
+   0.42974966666666664,
+   0.5373333333333333
+  ],
+  [
+   "kiss-slam",
+   0.44100200000000006,
+   0.4956666666666667
+  ]
+ ],
+ "disqualified": {},
+ "glim": "undetermined: fast-lio2 without a result",
+ "not_run": [
+  "fast-lio2"
+ ],
+ "results": {
+  "kiss-icp": "20261124-103125",
+  "rko-lio": "20261124-103125",
+  "kiss-slam": "20261124-105251"
+ }
+}
