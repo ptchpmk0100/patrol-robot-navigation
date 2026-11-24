@@ -26,6 +26,8 @@ ap.add_argument("--legs", help="Voronoi patrol (ticket 34): JSON legs from tools
 ap.add_argument("--bt", action="store_true", help="patrol behaviour tree (ticket 35): patrol_bt_runner visits the checkpoints, retries, skips with a reason and docks")
 ap.add_argument("--bt-log", help="where patrol_bt_runner writes its log (default: next to --out)")
 ap.add_argument("--bt-attempts", type=int, default=3)
+ap.add_argument("--bt-gates", default="", help="comma list of std_msgs/Bool topics (/safety/ok, /localization/ok) that hold the patrol tree while false")
+ap.add_argument("--bt-max-hold-s", type=float, default=180.0)
 ap.add_argument("--save-map", help="optional: when the mission has ended, save the current /map to PREFIX.pgm and PREFIX.yaml (mapping runs)")
 args = ap.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 spec = json.load(open(args.mission))
@@ -167,7 +169,8 @@ def run_bt(nav, t_start):
            "-p", "ys:=" + q(repr(float(c["position"][1])) for c in cps), "-p", "inspect_s:=" + q(repr(float(c.get("inspect_s", 0.0)) + 1.0 if c.get("inspect_s", 0.0) > 0 else 0.0) for c in cps),
            "-p", "optional:=" + q("true" if c.get("optional") else "false" for c in cps),
            "-p", f"dock_x:={float(spec['dock']['position'][0])!r}", "-p", f"dock_y:={float(spec['dock']['position'][1])!r}",
-           "-p", f"attempts:={args.bt_attempts}", "-p", f"time_limit_s:={float(spec['time_limit_s'])!r}", "-p", f"log_path:={log_path}"]
+           "-p", f"attempts:={args.bt_attempts}", "-p", "inspect_margin_s:=1.0", "-p", f"max_hold_s:={args.bt_max_hold_s!r}",
+           *(["-p", "gate_topics:=" + q(f"'{g}'" for g in args.bt_gates.split(","))] if args.bt_gates else []), "-p", f"time_limit_s:={float(spec['time_limit_s'])!r}", "-p", f"log_path:={log_path}"]
     proc = subprocess.Popen(cmd)
     while proc.poll() is None:
         rclpy.spin_once(nav, timeout_sec=0.2)

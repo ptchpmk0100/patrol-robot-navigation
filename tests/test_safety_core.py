@@ -65,3 +65,18 @@ def test_a_sensor_gap_pauses_and_resumes_a_second_after_the_data_returns():
 def test_a_stream_that_never_arrived_counts_as_stale():
     w = Watchdog(["ctl"], {"scan": 1.0})
     assert w.update(0.0, {"ctl"}, {"scan": None}) == "sensor_gap"
+
+
+def test_hit_ratio_counts_endpoints_on_or_next_to_walls_and_misses_outside():
+    import numpy as np
+    from patrol_safety.hit_ratio import hit_ratio, occupied_dilated
+    grid = np.zeros((10, 10), dtype=np.int16)
+    grid[:, 5] = 100                                            # a wall in column 5 (x from 0.5 to 0.6 at 0.1 m per cell, origin 0)
+    d = occupied_dilated(grid, 1)
+    assert d[:, 4].all() and d[:, 5].all() and d[:, 6].all() and not d[:, 3].any() and not d[:, 7].any()
+    pts = np.array([[0.55, 0.5],      # on the wall
+                    [0.43, 0.5],      # next to it (column 4)
+                    [0.25, 0.5],      # two cells away: a miss
+                    [5.0, 5.0]])      # outside the map: a miss
+    assert hit_ratio(d, 0.1, 0.0, 0.0, pts) == 0.5
+    assert hit_ratio(d, 0.1, 0.0, 0.0, np.zeros((0, 2))) is None

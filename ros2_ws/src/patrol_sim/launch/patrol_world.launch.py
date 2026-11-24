@@ -35,10 +35,12 @@ def _build(context):
     sim = {"use_sim_time": True}
     x, y, yaw = mission["start_pose"]
 
-    nav_override = LaunchConfiguration("nav_params").perform(context)     # experiments only: keys in this file win over nav2_patrol.yaml
+    nav_override = LaunchConfiguration("nav_params").perform(context)     # keys in these files (comma separated, later wins) win over nav2_patrol.yaml
+    nav_files = [f for f in nav_override.split(",") if f]
+    watchdog_on = LaunchConfiguration("watchdog").perform(context) == "true"
 
     def nav2(pkg, exe, name, remap=()):
-        return Node(package=pkg, executable=exe, name=name, output="screen", parameters=[params] + ([nav_override] if nav_override else []) + [sim],
+        return Node(package=pkg, executable=exe, name=name, output="screen", parameters=[params] + nav_files + [sim] + ([{"cmd_vel_out_topic": "cmd_vel_checked"}] if (watchdog_on and name == "collision_monitor") else []),
                     remappings=list(remap))
 
     faults = LaunchConfiguration("fault_script").perform(context)
@@ -67,6 +69,13 @@ def _build(context):
     overlay_log = LaunchConfiguration("overlay_log").perform(context)
     if overlay_log:                                         # scan and planned path for the video overlay (listens only)
         actions.append(ExecuteProcess(cmd=["python3", f"{lib}/overlay_logger.py", "--out", overlay_log, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
+    scripts = Path(__file__).resolve().parent.parent / "scripts"           # symlink install: the repository's scripts folder
+    if watchdog_on:                                         # ticket 37: last element of the velocity chain, holds the robot on a dead node or a LiDAR gap
+        procs = LaunchConfiguration("watchdog_processes").perform(context)
+        actions.append(ExecuteProcess(cmd=["python3", str(scripts / "safety_watchdog.py"), "--ros-args", "-p", "use_sim_time:=true",
+                                           "-p", f"log_path:={run_dir}/safety_events.json"] + (["-p", f"processes:={procs}"] if procs else []), output="screen"))
+    if LaunchConfiguration("localization_monitor").perform(context) == "true":     # ticket 36: kidnap detection and recovery (amcl mode)
+        actions.append(ExecuteProcess(cmd=["python3", str(scripts / "localization_monitor.py"), "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
     sensor_log = LaunchConfiguration("sensor_log").perform(context)
     if sensor_log:                                          # bake-off: the cloud and the IMU for offline replay (listens only)
         actions.append(ExecuteProcess(cmd=["python3", f"{lib}/sensor_logger.py", "--out", sensor_log, "--ros-args", "-p", "use_sim_time:=true"], output="screen"))
@@ -85,7 +94,8 @@ def _build(context):
     if legs:
         mission_cmd += ["--legs", legs]
     if LaunchConfiguration("bt").perform(context) == "true":
-        mission_cmd += ["--bt", "--bt-log", f"{run_dir}/bt_log.json"]
+        gates = [g for g, on in (("/safety/ok", watchdog_on), ("/localization/ok", LaunchConfiguration("localization_monitor").perform(context) == "true")) if on]
+        mission_cmd += ["--bt", "--bt-log", f"{run_dir}/bt_log.json"] + (["--bt-gates", ",".join(gates)] if gates else [])
     if mode == "slam":
         mission_cmd += ["--save-map", f"{run_dir}/slam_map"]
         # ticket 47: the transform chain the stack believes (map to odom = SLAM correction, odom to base_link = odometry), for run_dir/pose_log.jsonl
@@ -109,7 +119,7 @@ def _build(context):
             "/controller_server:\n  ros__parameters:\n    FollowPath:\n      rotate_to_heading_angular_vel: 0.5\n      desired_linear_vel: 0.4\n"
             "/velocity_smoother:\n  ros__parameters:\n    max_velocity: [0.45, 0.0, 0.6]\n    min_velocity: [-0.3, 0.0, -0.6]\n")
         override = [ov]
-    experiment = [nav_override] if nav_override else []                   # last, so an experiment file also beats the mapping override above
+    experiment = list(nav_files)                   # last, so an experiment file also beats the mapping override above
     map_yaml = LaunchConfiguration("map_yaml").perform(context) or f"{world_dir}/map.yaml"
     actions += [
         Node(package="nav2_map_server", executable="map_server", name="map_server", output="screen",
@@ -128,7 +138,7 @@ def _build(context):
              parameters=[params, sim, *lm_extra]),
         mission_node]
     if mode == "amcl":       # AMCL on the saved map (in the robot's start frame) publishes map -> odom; the estimate is logged for the evaluator
-        actions += [Node(package="nav2_amcl", executable="amcl", name="amcl", output="screen", parameters=[f"{share}/config/amcl_ekf.yaml", sim]),
+        actions += [Node(package="nav2_amcl", executable="amcl", name="amcl", output="screen", parameters=[f"{share}/config/amcl_ekf.yaml", sim] + ([LaunchConfiguration("amcl_params").perform(context)] if LaunchConfiguration("amcl_params").perform(context) else [])),
                     ExecuteProcess(cmd=["python3", f"{lib}/estimate_logger.py", "--out", f"{run_dir}/estimate.jsonl", "--ros-args", "-p",
                                         "use_sim_time:=true"], output="screen")]
     elif mode == "nav2":       # localization stand-in: map -> odom is the known start pose
@@ -165,6 +175,10 @@ def generate_launch_description():
         DeclareLaunchArgument("overlay_log", default_value="", description="if set, log the LiDAR scan and the planned path to this JSONL file"),
         DeclareLaunchArgument("fault_script", default_value="", description="fault runs: JSON fault script for the fault proxy (ticket 22)"),
         DeclareLaunchArgument("sensor_log", default_value="", description="if set, record the 3D point cloud and the IMU into this new folder (ticket 28, bake-off)"),
+        DeclareLaunchArgument("watchdog", default_value="false", description="ticket 37: safety watchdog as the last element of the velocity chain"),
+        DeclareLaunchArgument("watchdog_processes", default_value="", description="ticket 37: YAML list of the process names the watchdog supervises (default in the node)"),
+        DeclareLaunchArgument("localization_monitor", default_value="false", description="ticket 36: scan-to-map monitor with kidnap recovery (amcl mode)"),
+        DeclareLaunchArgument("amcl_params", default_value="", description="ticket 36: extra AMCL parameter file (for example augmented recovery)"),
         DeclareLaunchArgument("legs", default_value="", description="Voronoi patrol (ticket 34): route_legs.json for the mission runner"),
         DeclareLaunchArgument("bt", default_value="false", description="patrol behaviour tree (ticket 35) instead of the waypoint follower"),
         DeclareLaunchArgument("hold_file", default_value="", description="nav2 mode: mission waits for this file to exist"),
