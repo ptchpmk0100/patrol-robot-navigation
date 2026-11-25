@@ -33,9 +33,9 @@ The navigation stack has no write access to the run record; a status message fro
 | Risk-aware planner plugin | 47 / 50 (1 failed start) | 8 / 10 | 0 | 112.7 | 147.2 | 1.007 / 1.073 | 0.044 |
 | Voronoi patrol legs | 49 / 50 | 9 / 10 | 0 | 136.2 | 154.2 | 1.151 / 1.290 (3 worlds over the 1.2 limit) | 0.017 |
 
-Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: `outputs/sealed/20261124-214439/head_to_head_*.md`.
+Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: `outputs/sealed/20261124-214439/head_to_head_*.md`. The sealed Voronoi row measures the via-point design frozen under the tag (legs planned through Smac). The code on this branch has since changed to sending the Voronoi path straight to the controller, which has no sealed result.
 
-**Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi 98 / 100, 0 collisions in all three.
+**Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi via-point design 98 / 100, 0 collisions in all three. The later direct-path Voronoi design passes only 87 / 100 (0 collisions; `make check-voronoi-patrol` is red).
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
 
@@ -46,7 +46,9 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 - Kidnap recovery passes `make check-kidnap` on the check's own seeds 300 to 304 (10 of 10 events, 16 to 44 s, limit 90 s) but not reliably elsewhere: on
   seeds 320 to 324, which nothing was tuned on, it recovered 8 of 10. In one run global relocalization failed and is not retried; in another the second
   kidnap came after the mission had ended and so tested nothing. The recovery was not part of the sealed stacks.
-- The Voronoi patrol criterion (clearance at least that of waypoint following) is not met.
+- The Voronoi patrol criterion is not met by either design. Via points through Smac: 98 / 100 runs, worst clearance 0.027 m against the baseline's 0.076 m.
+  Path sent straight to the controller: 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
+  controller abort after repeated `collision ahead`; this path has no replanning or recovery, and a later leg starts where the missed stop is, not where the robot is.
 - `fast-lio2` was not built (blocked), so the 3D method choice stays provisional.
 - The demo video and the reproduction from a clean checkout have not been done or approved.
 - Reproduction of the development benchmark: `make check-benchmark-dev` (about 2 hours on a 12-core laptop).
