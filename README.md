@@ -52,6 +52,8 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 - The patrol behaviour tree shows no clear gain on the worlds where the baseline missed the dock (12 of 15 runs end at the dock against 10 of 15; one world got
   worse, 2 of 5 against 3 of 5). Under sensor faults it completes no extra case, and `check-faults` with the tree is red: in two cases the run hits the time limit
   because the tree keeps trying a checkpoint and leaves no time to return to the dock.
+- The longer emergency-stop zone (`stack_estop_zone.yaml`) does not meet its target: halt clearance 0.248, 0.668, 0.708, 0.391 and 0.090 m in 5 runs, where at
+  least 0.10 m is wanted in every run.
 - `fast-lio2` was not built (blocked), so the 3D method choice stays provisional.
 - The demo video and the reproduction from a clean checkout have not been done or approved.
 - Reproduction of the development benchmark: `make check-benchmark-dev` (about 2 hours on a 12-core laptop).
