@@ -30,8 +30,11 @@ ap.add_argument("--time-limit-s", type=float, default=300.0, help="mission time 
 ap.add_argument("--cap-s", type=float, default=480.0)
 ap.add_argument("--scenarios", default="movers,block")
 ap.add_argument("--smoke", action="store_true")
+ap.add_argument("--command-extra", action="append", default=[], help="extra arguments for tools/run_world_once.py (ticket 35: --bt); never stored as the baseline")
 ap.add_argument("--store-baseline", action="store_true")
 args = ap.parse_args()
+if args.store_baseline and args.command_extra:
+    sys.exit("check-dynamic: the stored baseline is the baseline stack; drop --command-extra")
 if args.store_baseline and args.smoke:
     sys.exit("check-dynamic: --smoke results are never stored as the baseline")
 if not args.smoke and (args.seeds < 10 or args.repeats < 5):
@@ -54,7 +57,7 @@ for kind in args.scenarios.split(","):
         sfile = out / "worlds" / f"{name}.scenario.json"
         sfile.write_text(json.dumps(scenario) + "\n")
         cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--seed", str(seed), "--run-dir", "{run_dir}", "--cap-s", str(args.cap_s - 30),
-               "--time-limit", str(args.time_limit_s), "--scenario", str(sfile), "--moving", "2" if kind == "movers" else "0"]
+               "--time-limit", str(args.time_limit_s), "--scenario", str(sfile), "--moving", "2" if kind == "movers" else "0", *args.command_extra]
         jobs.append((kind, seed, {"name": name, "mission": str(d / "mission.json"), "repeats": args.repeats, "cap_s": args.cap_s, "command": cmd}))
 
 
