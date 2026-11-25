@@ -33,7 +33,10 @@ class Monitor(Node):
     def __init__(self):
         super().__init__("localization_monitor")
         self.low_ratio = self.declare_parameter("low_ratio", 0.7).value
-        self.ok_ratio = self.declare_parameter("ok_ratio", 0.75).value
+        self.ok_ratio = self.declare_parameter("ok_ratio", 0.9).value
+        # a hit is an endpoint within this many map cells of a wall (0.05 m each). 1 cell was tighter than AMCL itself: on seeds 310 to 312 a pose off by
+        # 0.07 m (median) put 37 % of scans under low_ratio; at 3 cells 0.4 % are, and no sampled wrong pose (over 1 m off) reached ok_ratio.
+        self.tolerance_cells = self.declare_parameter("tolerance_cells", 3).value
         self.bad_s = self.declare_parameter("bad_s", 2.0).value
         self.ok_s = self.declare_parameter("ok_s", 2.0).value
         self.max_recovery_s = self.declare_parameter("max_recovery_s", 90.0).value
@@ -65,7 +68,7 @@ class Monitor(Node):
 
     def on_map(self, m):
         grid = np.array(m.data, dtype=np.int16).reshape(m.info.height, m.info.width)
-        self.map = (occupied_dilated(grid, 1), m.info.resolution, m.info.origin.position.x, m.info.origin.position.y)
+        self.map = (occupied_dilated(grid, self.tolerance_cells), m.info.resolution, m.info.origin.position.x, m.info.origin.position.y)
 
     def on_scan(self, m):
         self.scan = m
