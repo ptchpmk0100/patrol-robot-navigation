@@ -4,3 +4,5 @@ amcl:
   ros__parameters:
     recovery_alpha_slow: 0.001
     recovery_alpha_fast: 0.1
+    # global relocalization spreads max_particles over the whole map; 2500 over a floor of roughly 26 x 16 m and all headings is very sparse (2 of 10 events)
+    max_particles: 20000

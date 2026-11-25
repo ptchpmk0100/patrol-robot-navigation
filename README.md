@@ -43,7 +43,9 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 
 ## Known gaps
 
-- Kidnap recovery (`make check-kidnap`) is **red**: 1 of 4 events recovered after one tuning round.
+- Kidnap recovery passes `make check-kidnap` on the check's own seeds 300 to 304 (10 of 10 events, 16 to 44 s, limit 90 s) but not reliably elsewhere: on
+  seeds 320 to 324, which nothing was tuned on, it recovered 8 of 10. In one run global relocalization failed and is not retried; in another the second
+  kidnap came after the mission had ended and so tested nothing. The recovery was not part of the sealed stacks.
 - The Voronoi patrol criterion (clearance at least that of waypoint following) is not met.
 - `fast-lio2` was not built (blocked), so the 3D method choice stays provisional.
 - The demo video and the reproduction from a clean checkout have not been done or approved.
