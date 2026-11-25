@@ -39,7 +39,7 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
 
-**Other checks** (each a `make` target): controller comparison (MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays), safety (a killed controller stops the robot in about 1 s; a 5 s LiDAR gap no longer ends the mission), patrol behaviour tree (skip with a recorded reason, ends at the dock).
+**Other checks** (each a `make` target): controller comparison (MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays), safety (a killed controller stops the robot in about 1 s; with the watchdog and the patrol behaviour tree on, both off by default, a 5 s LiDAR gap did not end the mission in one run on world 101), patrol behaviour tree (in its check scenarios: skip with a recorded reason, ends at the dock).
 
 ## Known gaps
 
@@ -49,6 +49,9 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 - The Voronoi patrol criterion is not met by either design. Via points through Smac: 98 / 100 runs, worst clearance 0.027 m against the baseline's 0.076 m.
   Path sent straight to the controller: 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
   controller abort after repeated `collision ahead`; this path has no replanning or recovery, and a later leg starts where the missed stop is, not where the robot is.
+- The patrol behaviour tree shows no clear gain on the worlds where the baseline missed the dock (12 of 15 runs end at the dock against 10 of 15; one world got
+  worse, 2 of 5 against 3 of 5). Under sensor faults it completes no extra case, and `check-faults` with the tree is red: in two cases the run hits the time limit
+  because the tree keeps trying a checkpoint and leaves no time to return to the dock.
 - `fast-lio2` was not built (blocked), so the 3D method choice stays provisional.
 - The demo video and the reproduction from a clean checkout have not been done or approved.
 - Reproduction of the development benchmark: `make check-benchmark-dev` (about 2 hours on a 12-core laptop).
