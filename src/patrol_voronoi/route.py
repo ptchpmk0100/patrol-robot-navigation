@@ -1,4 +1,4 @@
-"""Routes along the Voronoi graph: connect a point to the skeleton, search with a clearance-aware cost, return via points."""
+"""Routes along the Voronoi graph: connect a point to the skeleton, search with a clearance-aware cost, return a path the controller can follow."""
 import heapq
 import math
 
@@ -9,6 +9,8 @@ from .graph import SQ2, VoronoiGraph
 
 CLEARANCE_REF_M = 1.5       # no extra cost for cells with at least this clearance
 CLEARANCE_COST = 2.0        # cost multiplier grows by this per metre below the reference
+PATH_STEP_M = 0.05          # distance between the poses of a leg's path
+SMOOTH_M = 0.8              # length of the moving average that removes the skeleton's pixel staircase
 
 
 def _cell_cost(g, rc):
@@ -79,28 +81,32 @@ def route_between(g: VoronoiGraph, start_xy, goal_xy):
     return {"cells": cells, "points": pts, "length_m": length, "clearance_min": float(min(g.clearance[c] for c in cells))}
 
 
-def via_points(points, spacing_m):
-    """Thin a dense path to one point about every spacing_m (the last point is kept by the caller as the goal)."""
-    out, acc = [], 0.0
-    for p, q in zip(points, points[1:]):
-        acc += math.hypot(q[0] - p[0], q[1] - p[1])
-        if acc >= spacing_m:
-            out.append([round(q[0], 3), round(q[1], 3)])
-            acc = 0.0
+def dense_path(points, step_m=PATH_STEP_M, smooth_m=SMOOTH_M):
+    """Resample a polyline every step_m and smooth it with a moving average over smooth_m; the window shrinks towards the ends, so both ends stay put."""
+    pts = np.asarray(points, dtype=float)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    if s[-1] == 0.0:
+        return [[round(float(v), 3) for v in pts[-1]]]
+    at = np.linspace(0.0, s[-1], int(math.ceil(s[-1] / step_m)) + 1)
+    even = np.stack([np.interp(at, s, pts[:, 0]), np.interp(at, s, pts[:, 1])], axis=1)
+    half = int(round(0.5 * smooth_m / step_m))
+    out = []
+    for i in range(len(even)):
+        k = min(half, i, len(even) - 1 - i)
+        out.append([round(float(v), 3) for v in even[i - k:i + k + 1].mean(axis=0)])
     return out
 
 
-def plan_legs(g: VoronoiGraph, start_xy, stops, via_spacing_m=1.5):
-    """Legs of a patrol: start -> stop 1 -> ... -> last stop. Each leg {"to": id, "via": [[x, y]..], "length_m", "clearance_min"} or {"to": id, "unreachable": True}."""
+def plan_legs(g: VoronoiGraph, start_xy, stops):
+    """Legs of a patrol: start -> stop 1 -> ... -> last stop. Each leg {"to": id, "path": [[x, y]..], "length_m", "clearance_min"} or
+    {"to": id, "unreachable": True}. The path runs from the leg's start to the stop itself; clearance_min is that of the route's cells."""
     legs, cur = [], start_xy
     for sid, xy in stops:
         r = route_between(g, cur, xy)
         if r is None:
             legs.append({"to": sid, "unreachable": True})
             continue
-        via = via_points(r["points"], via_spacing_m)
-        if via and math.hypot(via[-1][0] - xy[0], via[-1][1] - xy[1]) < 0.5 * via_spacing_m:
-            via = via[:-1]
-        legs.append({"to": sid, "via": via, "length_m": round(r["length_m"], 3), "clearance_min": round(r["clearance_min"], 3)})
+        legs.append({"to": sid, "path": dense_path([list(cur), *r["points"], list(xy)]), "length_m": round(r["length_m"], 3),
+                     "clearance_min": round(r["clearance_min"], 3)})
         cur = xy
     return legs
