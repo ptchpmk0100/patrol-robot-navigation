@@ -35,6 +35,7 @@ ap.add_argument("--parallel", type=int, default=1, help="cases at the same time 
 ap.add_argument("--time-limit-s", type=float, default=240.0, help="mission time limit (sim s) for every case")
 ap.add_argument("--cap-s", type=float, default=420.0)
 ap.add_argument("--cases", help="comma list to run a subset (default all)")
+ap.add_argument("--command-extra", action="append", default=[], help="extra arguments for tools/run_world_once.py (ticket 35: --bt)")
 args = ap.parse_args()
 out = ROOT / "outputs" / "faults" / time.strftime("%Y%m%d-%H%M%S")
 out.mkdir(parents=True)
@@ -49,7 +50,7 @@ def run_case(name, faults, mutant):
     script = out / f"{name}.faults.json"
     script.write_text(json.dumps(faults) + "\n")
     cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--seed", str(args.seed), "--run-dir", "{run_dir}", "--cap-s", str(args.cap_s - 30),
-           "--time-limit", str(args.time_limit_s), "--launch-arg", f"fault_script:={script}"]
+           "--time-limit", str(args.time_limit_s), "--launch-arg", f"fault_script:={script}", *args.command_extra]
     if mutant:
         cmd += ["--mutant", "ignore_obstacles"]
     table = run_campaign({"name": name, "mission": str(out / "mission.json"), "repeats": 1, "cap_s": args.cap_s, "command": cmd}, out / name)
