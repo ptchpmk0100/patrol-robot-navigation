@@ -67,6 +67,23 @@ def markdown(cmp, own_name, base_name="Nav2 baseline"):
     return "\n".join(md) + "\n"
 
 
+def voronoi_patrol_failures(cmp):
+    """Pass rule of ticket 34 on a compare() result; an empty list means met. The patrol completes (no world where the baseline passed every repeat and
+    a Voronoi run failed after starting), keeps at least the baseline's worst clearance over all worlds, takes at most the time limit on every world
+    and never collides. Failed starts and aborts are reported by the table, not blamed on the planner."""
+    t = cmp["total"]
+    out = [f"world {r['seed']}: the patrol did not complete in every run ({r['own_passed']}, baseline {r['base_passed']})"
+           for r in cmp["worlds"] if r["regression"] and not r["regression_harness_only"]]
+    base, own = t["clearance_worst_base"], t["clearance_worst_own"]
+    if base is None or own is None or own < base:
+        out.append(f"worst clearance {own} m is below the baseline's {base} m")
+    out += [f"world {r['seed']}: mission time ratio {r['time_ratio']} is over the time limit {t['limit']} (or has no value)"
+            for r in cmp["worlds"] if not r["within_limit"]]
+    if t["collisions_own"]:
+        out.append(f"{t['collisions_own']} collision(s)")
+    return out
+
+
 def config_swap_problems(base_cfg, own_override, plugin_names):
     """The own stack config may differ from the baseline only by the planner plugin and that plugin's parameters.
     base_cfg: parsed nav2_patrol.yaml; own_override: parsed override file; plugin_names: class names registered by the own plugin's xml."""

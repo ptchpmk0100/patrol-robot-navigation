@@ -161,3 +161,7 @@ check-showcase:
 
 demo-video:
 	bash tools/run_demo_video.sh
+
+.PHONY: check-voronoi-patrol
+check-voronoi-patrol:
+	python3 tools/check_voronoi_patrol.py $(ARGS)

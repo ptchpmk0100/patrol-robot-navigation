@@ -1,7 +1,7 @@
 """Ticket 32: head-to-head comparison and config-swap audit (pure functions, no simulator)."""
 import pytest
 
-from patrol_h2h.compare import compare, config_swap_problems
+from patrol_h2h.compare import compare, config_swap_problems, voronoi_patrol_failures
 
 
 def world(seed, passed=5, failed=0, fstart=0, aborted=0, t=100.0, clr=0.2, pr=1.0, coll=0):
@@ -48,3 +48,20 @@ def test_only_the_planner_plugin_entry_may_change():
     assert "baseline plugin" in config_swap_problems(BASE, {"planner_server": {"ros__parameters": {"GridBased": {"plugin": "nav2_smac_planner::SmacPlanner2D"}}}}, set())[0]
     assert "not registered" in config_swap_problems(BASE, ok, {"pkg::Else"})[0]
     assert "empty" in config_swap_problems(BASE, {}, set())[0]
+
+
+def test_voronoi_patrol_passes_with_the_baselines_worst_clearance_and_within_the_time_limit():
+    base = table(world(1, t=100, clr=0.2), world(2, passed=4, failed=1, t=100, clr=0.1))
+    own = table(world(1, t=120, clr=0.1), world(2, passed=4, failed=1, t=100, clr=0.15))     # 0.1 is the baseline's worst; 1.2 is the limit
+    assert voronoi_patrol_failures(compare(base, own)) == []
+
+
+@pytest.mark.parametrize("own_world, word", [(world(1, clr=0.09), "clearance"), (world(1, t=121, clr=0.2), "time limit"),
+                                             (world(1, passed=4, failed=1, clr=0.2), "complete"), (world(1, coll=1, clr=0.2), "collision")])
+def test_voronoi_patrol_fails_on_less_clearance_slower_missions_incomplete_patrols_or_collisions(own_world, word):
+    failures = voronoi_patrol_failures(compare(table(world(1, t=100, clr=0.1)), table(own_world)))
+    assert len(failures) == 1 and word in failures[0]
+
+
+def test_voronoi_patrol_does_not_blame_the_patrol_for_a_failed_start():
+    assert voronoi_patrol_failures(compare(table(world(1)), table(world(1, passed=4, fstart=1)))) == []
