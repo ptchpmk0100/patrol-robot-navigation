@@ -8,7 +8,8 @@
 //     Fallback  [ RetryUntilSuccessful(attempts) [ Sequence [ Recover, GoTo(dock) ] ],  MarkDockFailed ]
 //
 // An optional checkpoint is skipped after `attempts` failures; a required one too (a patrol must not hang), the verdict then says why. The mission
-// always ends by trying the dock. The log records per checkpoint: status visited or skipped, the number of attempts, the reason, and the times.
+// always ends by trying the dock, for which the end of the time limit can be reserved (Settings::dock_reserve_s).
+// The log records per checkpoint: status visited or skipped, the number of attempts, the reason, and the times.
 #pragma once
 #include <functional>
 #include <map>
@@ -62,6 +63,7 @@ struct Settings {
   int attempts = 3;                    // goal attempts per checkpoint before it is skipped
   double goal_timeout_s = 150.0;       // one attempt may take this long (mission clock) before it is cancelled and counted as failed
   double time_limit_s = 600.0;         // the whole patrol
+  double dock_reserve_s = 0.0;         // the last part of the time limit is kept for the dock: checkpoints are given up when it begins ("dock_reserve")
   double retry_wait_s = 0.0;           // wait after clearing the costmaps before the next attempt (lets the costmaps refill with fresh scans)
   double hold_grace_s = 0.0;           // a failure this soon after a hold ended does not use up an attempt (the stack is still settling)
   double max_hold_s = 180.0;           // longest wait for ready() before the attempt counts as failed ("hold_timeout")

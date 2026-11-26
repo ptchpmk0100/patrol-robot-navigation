@@ -30,14 +30,20 @@ struct Context {
   double t0 = 0;
   CheckpointLog & entry(int i) { return i < 0 ? log.dock : log.checkpoints[static_cast<size_t>(i)]; }
   const Checkpoint & target(int i) const { return i < 0 ? dock : cps[static_cast<size_t>(i)]; }
-  bool out_of_time() const { return nav->now_s() - t0 > settings.time_limit_s; }
+  // why stop number i may not be pursued any more, or nullptr. The dock (i < 0) has until the time limit; a checkpoint stops when the dock reserve begins.
+  const char * spent(int i) const {
+    const double t = nav->now_s() - t0;
+    if (t > settings.time_limit_s) { return "time_limit"; }
+    return i >= 0 && t > settings.time_limit_s - settings.dock_reserve_s ? "dock_reserve" : nullptr;
+  }
 };
 
 class Recover : public BT::StatefulActionNode {
 public:
   Recover(const std::string & n, const BT::NodeConfig & c, Context * ctx) : BT::StatefulActionNode(n, c), ctx_(ctx) {}
-  static BT::PortsList providedPorts() { return {}; }
+  static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
   BT::NodeStatus onStart() override {
+    if (ctx_->spent(getInput<int>("cp").value())) { return BT::NodeStatus::SUCCESS; }     // GoTo gives up at once: nothing to recover for
     ctx_->nav->recover();
     started_ = ctx_->nav->now_s();
     return ctx_->settings.retry_wait_s <= 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
@@ -57,7 +63,7 @@ public:
   static BT::PortsList providedPorts() { return {BT::InputPort<int>("cp")}; }
   BT::NodeStatus onStart() override {
     cp_ = getInput<int>("cp").value();
-    if (ctx_->out_of_time()) { ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    if (const char * why = ctx_->spent(cp_)) { ctx_->last_failure[cp_] = why; return BT::NodeStatus::FAILURE; }
     free_retries_ = 0;
     waiting_ = !ctx_->nav->ready();
     hold_since_ = ctx_->nav->now_s();
@@ -65,7 +71,7 @@ public:
     return BT::NodeStatus::RUNNING;
   }
   BT::NodeStatus onRunning() override {
-    if (ctx_->out_of_time()) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = "time_limit"; return BT::NodeStatus::FAILURE; }
+    if (const char * why = ctx_->spent(cp_)) { ctx_->nav->cancel(); ctx_->last_failure[cp_] = why; return BT::NodeStatus::FAILURE; }
     if (waiting_) {
       if (ctx_->nav->ready()) { waiting_ = false; ctx_->last_hold_end_s = ctx_->nav->now_s(); send(); return BT::NodeStatus::RUNNING; }
       if (ctx_->nav->now_s() - hold_since_ > ctx_->settings.max_hold_s) { ctx_->last_failure[cp_] = "hold_timeout"; return BT::NodeStatus::FAILURE; }
@@ -148,7 +154,7 @@ public:
     CheckpointLog & e = ctx_->entry(cp);
     const std::string why = ctx_->last_failure.count(cp) ? ctx_->last_failure[cp] : "not_attempted";
     e.status = "skipped";
-    e.reason = why == "time_limit" ? why : why + "_after_" + std::to_string(e.attempts) + "_attempts";
+    e.reason = why == "time_limit" || why == "dock_reserve" ? why : why + "_after_" + std::to_string(e.attempts) + "_attempts";
     e.t_done_s = ctx_->nav->now_s() - ctx_->t0;
     return BT::NodeStatus::SUCCESS;                // a skip is a handled outcome: the patrol goes on
   }
@@ -159,7 +165,7 @@ private:
 std::string leg(int cp, int attempts) {
   const std::string c = std::to_string(cp);
   return "<Fallback>"
-         "<Sequence><RetryUntilSuccessful num_attempts=\"" + std::to_string(attempts) + "\"><Sequence><Recover/><GoTo cp=\"" + c + "\"/></Sequence></RetryUntilSuccessful>"
+         "<Sequence><RetryUntilSuccessful num_attempts=\"" + std::to_string(attempts) + "\"><Sequence><Recover cp=\"" + c + "\"/><GoTo cp=\"" + c + "\"/></Sequence></RetryUntilSuccessful>"
          "<Inspect cp=\"" + c + "\"/></Sequence>"
          "<Skip cp=\"" + c + "\"/></Fallback>";
 }

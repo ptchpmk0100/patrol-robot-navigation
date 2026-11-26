@@ -225,3 +225,35 @@ TEST(Patrol, AFailureWithinTheGraceAfterAHoldDoesNotUseUpAnAttempt) {
   const PatrolLog & l = run(t, *nav);
   EXPECT_EQ(l.checkpoints[0].status, "visited");
 }
+
+TEST(Patrol, ACheckpointStillBeingTriedWhenTheDockReserveBeginsIsGivenUpAndTheDockIsReached) {
+  auto nav = std::make_shared<Scripted>();
+  nav->travel_s = 4.0;
+  nav->hang = {"3,0"};                          // C never finishes
+  Settings s;
+  s.time_limit_s = 30.0;
+  s.dock_reserve_s = 8.0;                       // checkpoints may use the first 22 s
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[2].status, "skipped");
+  EXPECT_EQ(l.checkpoints[2].reason, "dock_reserve");
+  EXPECT_NEAR(l.checkpoints[2].t_done_s, 22.0, 0.5);
+  EXPECT_EQ(l.dock.status, "visited");
+}
+
+TEST(Patrol, InsideTheDockReserveNoRecoveryIsWaitedForACheckpoint) {
+  auto nav = std::make_shared<Scripted>();
+  nav->travel_s = 4.0;
+  nav->hang = {"1,0"};                          // A never finishes, so the reserve begins while A is being tried
+  Settings s;
+  s.time_limit_s = 20.0;
+  s.dock_reserve_s = 10.0;
+  s.retry_wait_s = 3.0;
+  PatrolTree t(three(), dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].reason, "dock_reserve");
+  EXPECT_EQ(l.checkpoints[2].reason, "dock_reserve");
+  EXPECT_LT(l.checkpoints[2].t_done_s, 10.0 + 0.5) << "the later checkpoints are skipped at once";
+  EXPECT_EQ(l.dock.status, "visited");
+  EXPECT_EQ(nav->recovers, 2) << "one before the first goal to A, one before the dock";
+}
