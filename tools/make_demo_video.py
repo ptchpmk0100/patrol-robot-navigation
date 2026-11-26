@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo video v2 (tickets 25, F2): the Nav2 baseline patrols the factory showcase floor; an oblique spectator camera and a chase camera on the
+"""Demo video v2 (tickets 25, F2): the stack (Nav2 baseline unless --command-extra says otherwise) patrols the factory showcase floor; an oblique spectator camera and a chase camera on the
 robot record the run, and what the robot senses and plans (LiDAR scan, planned path, trail, checkpoints, status) is drawn onto the frames.
 
   python3 tools/make_demo_video.py              patrol with the cameras, overlay, then ffmpeg into outputs/demo/<time>/patrol.mp4
@@ -24,11 +24,12 @@ ap.add_argument("--cap-s", type=float, default=900.0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--from", dest="from_dir", help="re-render the overlay of an existing demo folder (its run/ is only read) into a new folder, without simulating")
 ap.add_argument("--fps", type=int, default=15, help="playback rate; the cameras record 15 frames per simulated second (real time at 15)")
+ap.add_argument("--command-extra", action="append", default=[], help="extra arguments for tools/run_world_once.py (the stack to show)")
 args = ap.parse_args()
 out = ROOT / "outputs" / "demo" / time.strftime("%Y%m%d-%H%M%S")
 out.mkdir(parents=True)
 run = Path(args.from_dir).resolve() / "run" if args.from_dir else out / "run"
-cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--showcase", "--seed", str(args.seed), "--run-dir", str(run), "--cap-s", str(args.cap_s)]
+cmd = ["python3", str(ROOT / "tools" / "run_world_once.py"), "--showcase", "--seed", str(args.seed), "--run-dir", str(run), "--cap-s", str(args.cap_s), *args.command_extra]
 if not args.no_video:
     cmd.append("--video")
 if args.from_dir:
