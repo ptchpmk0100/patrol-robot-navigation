@@ -41,7 +41,7 @@ The baseline compared against here is the run `outputs/benchmarks/dev-20261123-2
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
 
-**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays), safety (a killed controller stops the robot in about 1 s; with the watchdog and the patrol behaviour tree on, both off by default, a 5 s LiDAR gap did not end the mission in one run on world 101), patrol behaviour tree (skips with a recorded reason; `make check-bt` is red, see below).
+**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays), safety (with the watchdog and the patrol behaviour tree on, both off by default, on world 101: a 5 s LiDAR gap did not end the mission in 8 of 8 runs, and a killed controller left the robot standing after 0.8 to 1.3 s, but `make check-safety` is red on that case, see below), patrol behaviour tree (skips with a recorded reason; `make check-bt` is red, see below).
 
 ## Known gaps
 
@@ -52,6 +52,8 @@ The baseline compared against here is the run `outputs/benchmarks/dev-20261123-2
   Path sent straight to the controller: 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
   controller abort after repeated `collision ahead`; this path has no replanning or recovery, and a later leg starts where the missed stop is, not where the robot is.
   Both are written in Python and follow the mission's checkpoint order: they do not use `nav2-route-server`, pick no cycle and are not C++ plugins, as the plan had it.
+- `make check-safety` is red on the killed-controller case in all 8 runs of 2026-11-26. The robot stands still within the 2 s limit, but the recording ends so soon afterwards that
+  the braking falls into the last second the safe-stop rule looks at (0.08 to 0.30 m moved, limit 0.05 m). The two green runs of 2026-11-24 passed at 0.044 and 0.045 m.
 - `make check-bt` is red: with a blocked corridor the dock was reached in 9 of 10 runs where it was reachable. In the other, two skipped checkpoints used up the time limit.
 - The patrol behaviour tree shows no clear gain on the worlds where the baseline missed the dock (12 of 15 runs end at the dock against 10 of 15; one world got
   worse, 2 of 5 against 3 of 5). Under sensor faults it completes no extra case, and `check-faults` with the tree is red: in two cases the run hits the time limit
