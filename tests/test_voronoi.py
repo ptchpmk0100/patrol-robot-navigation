@@ -113,21 +113,6 @@ def test_routes_leave_the_wall_alone_and_report_unreachable_stops():
     assert plan_legs(sealed, (1.0, 2.0), [("a", (7.0, 2.0))]) == [{"to": "a", "unreachable": True}]
 
 
-def test_a_leg_carries_a_dense_smooth_path_from_the_start_to_the_stop_that_keeps_the_routes_clearance():
-    rows = box(80, 60, inner=[(20, 40, 25, 55)])                                      # a block in the middle: the way round it has corners
-    free = pic(rows)
-    g = build(rows, radius=0.3)
-    leg = plan_legs(g, (1.0, 3.0), [("a", (7.0, 3.0))])[0]
-    path = leg["path"]
-    assert math.dist(path[0], (1.0, 3.0)) <= 0.15 and path[-1] == [7.0, 3.0]
-    assert max(math.dist(p, q) for p, q in zip(path, path[1:])) <= 0.15              # dense enough for pure pursuit to follow
-    headings = [math.atan2(q[1] - p[1], q[0] - p[0]) for p, q in zip(path, path[1:]) if math.dist(p, q) > 0.02]
-    turns = [abs(math.atan2(math.sin(b - a), math.cos(b - a))) for a, b in zip(headings, headings[1:])]
-    assert max(turns[:-5]) < math.radians(30)                                         # no 45 or 90 degree pixel staircase (the last step onto the stop aside)
-    cells = [(g.shape[0] - 1 - int(y / RES), int(x / RES)) for x, y in path]
-    assert min(brute_clearance(free, c) for c in cells) >= leg["clearance_min"] - 1.5 * RES
-
-
 def test_a_route_prefers_the_wider_of_two_ways():
     rows = box(80, 50, inner=[(1, 48, 39, 40)])
     for r in range(8, 13):

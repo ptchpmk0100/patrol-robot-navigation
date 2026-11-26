@@ -85,7 +85,7 @@ for seed in [int(s) for s in args.seeds.split(",")]:
         if not leg.get("unreachable"):
             prev = xy
     summary[str(seed)] = {"nodes": len(G.nodes), "edges": len(G.edges), "pieces": len(pieces), "free_pieces": int(n_region),
-                          "max_clearance_error_m": round(worst, 6), "legs": [{k: v for k, v in l.items() if k != "path"} for l in legs]}
+                          "max_clearance_error_m": round(worst, 6), "legs": [{k: v for k, v in l.items() if k != "via"} for l in legs]}
     print(f"seed {seed}: {len(G.nodes)} nodes, {len(G.edges)} edges, {len(pieces)} piece(s) for {n_region} free piece(s), "
           f"max clearance error {worst:.1e} m, legs {[l.get('clearance_min', 'unreachable') for l in legs]}", flush=True)
 (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")

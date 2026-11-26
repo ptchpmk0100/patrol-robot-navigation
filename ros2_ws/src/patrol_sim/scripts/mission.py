@@ -12,7 +12,7 @@ from geometry_msgs.msg import PoseStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from lifecycle_msgs.srv import GetState
 from nav2_msgs.srv import ManageLifecycleNodes
-from nav_msgs.msg import Odometry, Path as NavPath
+from nav_msgs.msg import Odometry
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 
@@ -22,7 +22,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--hold-file", help="optional: after Nav2 is active, wait (wall clock, at most 120 s) until this file exists "
                                     "before starting the mission clock; the harness uses it to inspect the idle stack")
 ap.add_argument("--managed", help="comma list of the lifecycle nodes to wait for (default: the Nav2 navigation set)")
-ap.add_argument("--legs", help="Voronoi patrol (ticket 34): JSON legs from tools/make_voronoi_legs.py; every leg's path is sent to the controller (FollowPath)")
+ap.add_argument("--legs", help="Voronoi patrol (ticket 34): JSON legs from tools/make_voronoi_legs.py; every leg is sent as NavigateThroughPoses (via points, then the stop)")
 ap.add_argument("--bt", action="store_true", help="patrol behaviour tree (ticket 35): patrol_bt_runner visits the checkpoints, retries, skips with a reason and docks")
 ap.add_argument("--bt-log", help="where patrol_bt_runner writes its log (default: next to --out)")
 ap.add_argument("--bt-attempts", type=int, default=3)
@@ -123,9 +123,8 @@ def start_nav2(nav, log):
 
 
 def run_legs(nav, t_start):
-    """Voronoi patrol (ticket 34): the path of each leg in route_legs.json goes straight to the controller (FollowPath), so the planner cannot cut its
-    corners. A leg that fails or has no route is recorded as missed and the patrol goes on with the next one (as the waypoint follower does with
-    stop_on_failure false). There is no replanning and no recovery behaviour on this path."""
+    """Voronoi patrol (ticket 34): one NavigateThroughPoses goal per leg, over the via points of route_legs.json, then the stop itself. A leg that fails
+    or has no route is recorded as missed and the patrol goes on with the next one (as the waypoint follower does with stop_on_failure false)."""
     legs = json.load(open(args.legs))["legs"]
     stops = [c["position"] for c in spec["checkpoints"]] + [spec["dock"]["position"]]
     missed, outcomes = [], []
@@ -134,17 +133,8 @@ def run_legs(nav, t_start):
             missed.append(i)
             outcomes.append("no_route")
             continue
-        pts = leg["path"]
-        path = NavPath()
-        path.header.frame_id = "map"
-        path.header.stamp = nav.get_clock().now().to_msg()
-        for j, v in enumerate(pts):                    # the controller reads each pose's heading: along the path
-            a, b = pts[max(j - 1, 0)], pts[min(j + 1, len(pts) - 1)]
-            path.poses.append(pose(nav, v, math.atan2(b[1] - a[1], b[0] - a[0])))
-        if not nav.followPath(path, controller_id="FollowPath", goal_checker_id="general_goal_checker"):
-            missed.append(i)
-            outcomes.append("rejected")
-            continue
+        poses = [pose(nav, v) for v in leg["via"]] + [pose(nav, stop)]
+        nav.goThroughPoses(poses)
         timed_out = False
         while not nav.isTaskComplete():
             rclpy.spin_once(nav, timeout_sec=0.2)

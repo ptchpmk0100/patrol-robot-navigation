@@ -28,6 +28,7 @@ ap.add_argument("--video", action="store_true", help="record the spectator camer
 ap.add_argument("--scenario", help="JSON file with a dynamic scenario for patrol_worlds.scenarios.apply_scenario")
 ap.add_argument("--mutant", choices=["ignore_obstacles"], help="broken stack for the fault check: empty map, fixed localization (mode nav2)")
 ap.add_argument("--voronoi", action="store_true", help="Voronoi patrol (ticket 34): route the legs along the Voronoi graph of the saved map")
+ap.add_argument("--voronoi-spacing", type=float, default=6.0, help="distance between the via points of a Voronoi leg (m)")
 ap.add_argument("--bt", action="store_true", help="patrol behaviour tree (ticket 35) instead of the waypoint follower")
 ap.add_argument("--launch-arg", action="append", default=[], help="extra launch argument NAME:=VALUE (e.g. fault_script:=...)")
 args = ap.parse_args()
@@ -62,7 +63,7 @@ if args.mutant:                              # empty map of the same size: the p
 if args.voronoi:                             # offline step with the project's python (scipy, scikit-image); the ROS side only reads the JSON
     legs_path = run_dir / "route_legs.json"
     r = subprocess.run([str(Path(__file__).resolve().parent.parent / ".venv/bin/python"), str(Path(__file__).resolve().parent / "make_voronoi_legs.py"),
-                        "--map", str(d / "map_start_frame.yaml"), "--mission", str(d / "mission_start_frame.json"), "--out", str(legs_path)],
+                        "--map", str(d / "map_start_frame.yaml"), "--mission", str(d / "mission_start_frame.json"), "--out", str(legs_path), "--spacing", str(args.voronoi_spacing)],
                        capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"run_world_once: the Voronoi leg planner failed: {r.stderr[-400:]}")
