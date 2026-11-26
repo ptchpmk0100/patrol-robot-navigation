@@ -4,7 +4,7 @@
 Pass rule (written before the FollowPath runs; patrol_h2h.compare.voronoi_patrol_failures): same worlds and repeats; the patrol completes; the worst
 clearance over all worlds is at least the baseline's; every world takes at most 1.2 times the baseline's mission time; no collision.
 How many worlds have less clearance than the baseline is printed but not part of the rule.
-usage: check_voronoi_patrol.py --own outputs/benchmarks/dev-voronoi-... [--baseline outputs/benchmarks/dev-20261123-213023]
+usage: check_voronoi_patrol.py --own outputs/benchmarks/dev-voronoi-... [--baseline benchmarks/h2h_baseline]
 The own folder comes from: tools/run_benchmark_dev.sh --command-extra=--voronoi (100 runs, about 2 h).
 """
 import argparse, json, sys
@@ -16,7 +16,7 @@ from patrol_h2h.compare import compare, markdown, voronoi_patrol_failures  # noq
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--own", required=True)
-ap.add_argument("--baseline", default=str(ROOT / "outputs/benchmarks/dev-20261123-213023"))
+ap.add_argument("--baseline", default=str(ROOT / "benchmarks/h2h_baseline"))
 args = ap.parse_args()
 own = Path(args.own)
 bt, ot = json.loads((Path(args.baseline) / "table.json").read_text()), json.loads((own / "table.json").read_text())

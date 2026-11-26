@@ -1,0 +1,19 @@
+[planner_server-8] [INFO] [1795469556.542370111] [planner_server]: 
+[planner_server-8] [INFO] [1795469556.552213432] [planner_server]: Creating
+[planner_server-8] [INFO] [1795469559.992032675] [planner_server]: Configuring
+[planner_server-8] [INFO] [1795469560.141956003] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-8] [INFO] [1795469560.142021903] [planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795469560.147669614] [planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.25, maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal.
+[planner_server-8] [INFO] [1795469560.147782731] [planner_server]: Planner Server has GridBased  planners available.
+[planner_server-8] [INFO] [1795469561.450827611] [planner_server]: Activating
+[planner_server-8] [INFO] [1795469562.502897181] [planner_server]: Activating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795469562.507908258] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795469664.165055777] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-8] [INFO] [1795469664.166028942] [planner_server]: Deactivating
+[planner_server-8] [INFO] [1795469664.459021665] [planner_server]: Deactivating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795469664.459085091] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795469664.469291409] [planner_server]: Cleaning up
+[planner_server-8] [INFO] [1795469664.510365970] [planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795469664.511139938] [planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795469664.543177823] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795469664.564428765] [planner_server]: Destroying

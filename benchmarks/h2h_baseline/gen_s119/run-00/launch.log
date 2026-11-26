@@ -1,0 +1,5 @@
+[planner_server-8] [INFO] [1795471953.715200179] [planner_server]: 
+[planner_server-8] [INFO] [1795471953.721167091] [planner_server]: Creating
+[planner_server-8] [INFO] [1795472075.588596856] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-8] [INFO] [1795472075.588649810] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795472075.599542725] [planner_server]: Destroying

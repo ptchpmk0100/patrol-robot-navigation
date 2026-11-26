@@ -1,0 +1,28 @@
+[planner_server-8] [INFO] [1795466697.823747998] [planner_server]: 
+[planner_server-8] [INFO] [1795466697.836893848] [planner_server]: Creating
+[planner_server-8] [INFO] [1795466701.454200228] [planner_server]: Configuring
+[planner_server-8] [INFO] [1795466701.599885397] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-8] [INFO] [1795466701.599953044] [planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466701.604508292] [planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.25, maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal.
+[planner_server-8] [INFO] [1795466701.604571962] [planner_server]: Planner Server has GridBased  planners available.
+[planner_server-8] [ERROR] [1795466728.024682971] [planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[planner_server-8] [INFO] [1795466728.700565373] [planner_server]: Cleaning up
+[planner_server-8] [INFO] [1795466728.794298033] [planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466728.796272647] [planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466731.091457337] [planner_server]: Configuring
+[planner_server-8] [INFO] [1795466731.230953324] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-8] [INFO] [1795466731.231012826] [planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466731.240515134] [planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.25, maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal.
+[planner_server-8] [INFO] [1795466731.240642845] [planner_server]: Planner Server has GridBased GridBased  planners available.
+[planner_server-8] [INFO] [1795466732.166500239] [planner_server]: Activating
+[planner_server-8] [INFO] [1795466733.720772964] [planner_server]: Activating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466733.725222399] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795466847.111212433] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-8] [INFO] [1795466847.111765918] [planner_server]: Deactivating
+[planner_server-8] [INFO] [1795466847.170928011] [planner_server]: Deactivating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466847.171078937] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795466847.184253431] [planner_server]: Cleaning up
+[planner_server-8] [INFO] [1795466847.317690948] [planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466847.318562836] [planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795466847.344198614] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795466847.387775942] [planner_server]: Destroying

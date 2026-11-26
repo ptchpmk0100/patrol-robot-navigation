@@ -1,0 +1,33 @@
+[planner_server-8] [INFO] [1795468125.778285124] [planner_server]: 
+[planner_server-8] [INFO] [1795468125.786012471] [planner_server]: Creating
+[planner_server-8] [INFO] [1795468129.545699133] [planner_server]: Configuring
+[planner_server-8] [INFO] [1795468129.723480866] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-8] [INFO] [1795468129.723551929] [planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468129.729357520] [planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.25, maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal.
+[planner_server-8] [INFO] [1795468129.729464588] [planner_server]: Planner Server has GridBased  planners available.
+[planner_server-8] [INFO] [1795468130.915536400] [planner_server]: Activating
+[planner_server-8] [INFO] [1795468132.467537911] [planner_server]: Activating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468132.469436171] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795468158.512066574] [planner_server]: Deactivating
+[planner_server-8] [INFO] [1795468158.923042225] [planner_server]: Deactivating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468158.923102741] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795468159.699972651] [planner_server]: Cleaning up
+[planner_server-8] [INFO] [1795468159.776137813] [planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468159.778450982] [planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468161.284442323] [planner_server]: Configuring
+[planner_server-8] [INFO] [1795468161.416597413] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-8] [INFO] [1795468161.416653809] [planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468161.426949583] [planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.25, maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal.
+[planner_server-8] [INFO] [1795468161.427015084] [planner_server]: Planner Server has GridBased GridBased  planners available.
+[planner_server-8] [INFO] [1795468162.511754313] [planner_server]: Activating
+[planner_server-8] [INFO] [1795468163.565987739] [planner_server]: Activating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468163.579954014] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795468297.149108031] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-8] [INFO] [1795468297.149210857] [planner_server]: Deactivating
+[planner_server-8] [INFO] [1795468297.516251083] [planner_server]: Deactivating plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468297.516340579] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795468297.528444019] [planner_server]: Cleaning up
+[planner_server-8] [INFO] [1795468297.566023332] [planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468297.567813508] [planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-8] [INFO] [1795468297.623496956] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1795468297.641623273] [planner_server]: Destroying

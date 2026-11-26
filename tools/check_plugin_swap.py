@@ -5,7 +5,7 @@ Checks (exit nonzero otherwise): (1) config/stack_risk_planner.yaml touches only
 risk_planner_plugin.xml that differs from the baseline's; (2) the own benchmark folder and the baseline folder cover the same worlds and repeats
 and ran the same driver (same tables schema); (3) every own run's launch log shows the risk-aware planner loading, and no baseline run's does.
 The table (median and worst time ratio against the 1.2 limit, pass counts, clearance) is written next to the own folder as head_to_head.md/json.
-usage: check_plugin_swap.py --own outputs/benchmarks/dev-risk-... [--baseline outputs/benchmarks/dev-20261123-213023]
+usage: check_plugin_swap.py --own outputs/benchmarks/dev-risk-... [--baseline benchmarks/h2h_baseline]
 """
 import argparse, json, sys, xml.etree.ElementTree as ET
 from pathlib import Path
@@ -18,7 +18,7 @@ from patrol_h2h.compare import compare, config_swap_problems, markdown  # noqa: 
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--own", required=True)
-ap.add_argument("--baseline", default=str(ROOT / "outputs/benchmarks/dev-20261123-213023"))
+ap.add_argument("--baseline", default=str(ROOT / "benchmarks/h2h_baseline"))
 ap.add_argument("--stack-config", default=str(ROOT / "ros2_ws/src/patrol_sim/config/stack_risk_planner.yaml"))
 ap.add_argument("--plugin-xml", default=str(ROOT / "ros2_ws/src/patrol_risk_planner/risk_planner_plugin.xml"))
 ap.add_argument("--name", default="risk-aware planner")

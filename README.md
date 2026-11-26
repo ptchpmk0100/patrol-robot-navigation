@@ -37,7 +37,7 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 
 **Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi via-point design 98 / 100, 0 collisions in all three. A later design that sent the Voronoi path straight to the controller passed only 87 / 100 (0 collisions) and was reverted.
 
-The baseline compared against here is the run `outputs/benchmarks/dev-20261123-213023` (worst clearance 0.076 m), which is local and not committed, so the two head-to-head checks do not run from a clean checkout. Baseline results differ between runs: the committed `benchmarks/dev_baseline.json`, measured earlier, has 100 / 100 and 0.063 m; a run from a clean clone on 2026-11-26 had 97 / 100 (2 failed starts, 1 failed run), 0 collisions and 0.079 m.
+The baseline compared against here is the run of 2026-11-23 (worst clearance 0.076 m), whose tables and planner log lines are committed under `benchmarks/h2h_baseline/`. Baseline results differ between runs: the committed `benchmarks/dev_baseline.json`, measured earlier, has 100 / 100 and 0.063 m; a run from a clean clone on 2026-11-26 had 97 / 100 (2 failed starts, 1 failed run), 0 collisions and 0.079 m.
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
 
