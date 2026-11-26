@@ -33,9 +33,9 @@ The navigation stack has no write access to the run record; a status message fro
 | Risk-aware planner plugin | 47 / 50 (1 failed start) | 8 / 10 | 0 | 112.7 | 147.2 | 1.007 / 1.073 | 0.044 |
 | Voronoi patrol legs | 49 / 50 | 9 / 10 | 0 | 136.2 | 154.2 | 1.151 / 1.290 (3 worlds over the 1.2 limit) | 0.017 |
 
-Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: `outputs/sealed/20261124-214439/head_to_head_*.md`. The sealed Voronoi row measures the via-point design frozen under the tag (legs planned through Smac). The code on this branch has since changed to sending the Voronoi path straight to the controller, which has no sealed result.
+Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: `outputs/sealed/20261124-214439/head_to_head_*.md`. The sealed Voronoi row measures the via-point design frozen under the tag (legs planned through Smac), which is also the design on this branch.
 
-**Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi via-point design 98 / 100, 0 collisions in all three. The later direct-path Voronoi design passes only 87 / 100 (0 collisions; `make check-voronoi-patrol` is red).
+**Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi via-point design 98 / 100, 0 collisions in all three. A later design that sent the Voronoi path straight to the controller passed only 87 / 100 (0 collisions) and was reverted.
 
 The baseline compared against here is the run `outputs/benchmarks/dev-20261123-213023` (worst clearance 0.076 m), which is local and not committed, so the two head-to-head checks do not run from a clean checkout. Baseline results differ between runs: the committed `benchmarks/dev_baseline.json`, measured earlier, has 100 / 100 and 0.063 m; a run from a clean clone on 2026-11-26 had 97 / 100 (2 failed starts, 1 failed run), 0 collisions and 0.079 m.
 
@@ -49,9 +49,9 @@ The baseline compared against here is the run `outputs/benchmarks/dev-20261123-2
   seeds 320 to 324, which nothing was tuned on, it recovered 8 of 10. In one run global relocalization failed and is not retried; in another the second
   kidnap came after the mission had ended and so tested nothing. The first of these runs also did not end in a safe stop. The recovery was not part of the sealed stacks.
 - The Voronoi patrol criterion is not met by either design. Via points through Smac: 98 / 100 runs, worst clearance 0.027 m against the baseline's 0.076 m.
-  Path sent straight to the controller: 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
+  Path sent straight to the controller (tried after the sealed run, then reverted): 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
   controller abort after repeated `collision ahead`; this path has no replanning or recovery, and a later leg starts where the missed stop is, not where the robot is.
-  Both are written in Python and follow the mission's checkpoint order: they do not use `nav2-route-server`, pick no cycle and are not C++ plugins, as the plan had it.
+  Work on it stopped here. Both are written in Python and follow the mission's checkpoint order: they do not use `nav2-route-server`, pick no cycle and are not C++ plugins, as the plan had it.
 - `make check-safety` is red on the killed-controller case in all 8 runs of 2026-11-26. The robot stands still within the 2 s limit, but the recording ends so soon afterwards that
   the braking falls into the last second the safe-stop rule looks at (0.08 to 0.30 m moved, limit 0.05 m). The two green runs of 2026-11-24 passed at 0.044 and 0.045 m.
 - `make check-bt` is red: with a blocked corridor the dock was reached in 9 of 10 runs where it was reachable. In the other, two skipped checkpoints used up the time limit.
