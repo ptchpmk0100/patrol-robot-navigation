@@ -176,7 +176,7 @@ def run_bt(nav, t_start):
     log_path = args.bt_log or (args.out + ".bt.json")
     cmd = ["ros2", "run", "patrol_bt", "patrol_bt_runner", "--ros-args", "-p", "use_sim_time:=true",
            "-p", "ids:=" + q(f"'{c['id']}'" for c in cps), "-p", "xs:=" + q(repr(float(c["position"][0])) for c in cps),
-           "-p", "ys:=" + q(repr(float(c["position"][1])) for c in cps), "-p", "inspect_s:=" + q(repr(float(c.get("inspect_s", 0.0)) + 1.0 if c.get("inspect_s", 0.0) > 0 else 0.0) for c in cps),
+           "-p", "ys:=" + q(repr(float(c["position"][1])) for c in cps), "-p", "inspect_s:=" + q(repr(float(c.get("inspect_s", 0.0))) for c in cps),
            "-p", "optional:=" + q("true" if c.get("optional") else "false" for c in cps),
            "-p", f"dock_x:={float(spec['dock']['position'][0])!r}", "-p", f"dock_y:={float(spec['dock']['position'][1])!r}",
            "-p", f"attempts:={args.bt_attempts}", "-p", "retry_wait_s:=5.0", "-p", "goal_timeout_s:=80.0", "-p", "hold_grace_s:=10.0", "-p", "inspect_margin_s:=1.0", "-p", f"max_hold_s:={args.bt_max_hold_s!r}",
