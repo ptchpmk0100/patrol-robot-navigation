@@ -65,6 +65,8 @@ MAX_RESETS = 2
 # patrol tree: the end of the time limit kept for the return to the dock. A dock leg took 40 s median, 63 s at the 95th percentile in earlier tree runs,
 # and one failed attempt about 45 s.
 DOCK_RESERVE_S, DOCK_RESERVE_MAX_SHARE = 120.0, 0.3
+# after a safety stop: simulated seconds the stack stays up, so that the run record shows the robot standing. As long as the longest accepted stop (2 s).
+SAFETY_SETTLE_S = 2.0
 
 
 def start_nav2(nav, log):
@@ -252,6 +254,10 @@ def main():
                 log["missed_waypoints"] = f"unreadable: {e}"
     log["mission_end_sim_t"] = now_s(nav)
     flush()
+    if any(c.get("reason") == "safety_stop" for c in log.get("bt", {}).get("checkpoints", []) + [log.get("bt", {}).get("dock", {})]):
+        t_end, wall_end = log["mission_end_sim_t"], time.time()
+        while now_s(nav) - t_end < SAFETY_SETTLE_S and time.time() - wall_end < 30.0:
+            rclpy.spin_once(nav, timeout_sec=0.1)
     if args.save_map:
         import subprocess
         for _ in range(30):                      # let the mapper integrate the last scans
