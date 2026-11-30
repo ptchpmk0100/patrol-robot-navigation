@@ -1,0 +1,77 @@
+{
+  "name": "campus_draft",
+  "bounds": [-35.0, -25.0, 35.0, 25.0],
+  "spherical_coordinates": {
+    "frame": "ENU",
+    "latitude_deg": 0.123456,
+    "longitude_deg": -139.654321,
+    "elevation_m": 100.0,
+    "heading_deg": 0.0
+  },
+  "robot_spawn": [-10.0, 0.0, 0.0],
+  "buildings": [
+    {"name": "science_hall", "center": [-22.0, 14.0], "size": [16.0, 10.0], "height": 5.0, "color": [0.72, 0.52, 0.36]},
+    {"name": "library", "center": [20.0, 14.0], "size": [18.0, 10.0], "height": 5.0, "color": [0.62, 0.68, 0.75]},
+    {"name": "administration", "center": [-22.0, -14.0], "size": [14.0, 9.0], "height": 4.5, "color": [0.78, 0.7, 0.5]},
+    {"name": "engineering", "center": [20.0, -14.0], "size": [18.0, 9.0], "height": 5.5, "color": [0.55, 0.6, 0.66]}
+  ],
+  "entrances": [
+    {"name": "science_south", "building": "science_hall", "position": [-22.0, 7.75]},
+    {"name": "library_south", "building": "library", "position": [20.0, 7.75]},
+    {"name": "administration_north", "building": "administration", "position": [-22.0, -8.25]},
+    {"name": "engineering_north", "building": "engineering", "position": [20.0, -8.25]}
+  ],
+  "entrance_marker": {"radius": 0.25, "height": 0.04},
+  "paved_paths": [
+    {"name": "central_west", "rect": [-32.0, -2.0, 25.5, 4.0]},
+    {"name": "ramp_route", "rect": [-6.5, -2.0, 15.0, 4.0]},
+    {"name": "central_east", "rect": [8.5, -2.0, 23.5, 4.0]},
+    {"name": "west_spine", "rect": [-23.5, -8.25, 3.0, 16.0]},
+    {"name": "east_spine", "rect": [18.5, -8.25, 3.0, 16.0]},
+    {"name": "north_cross", "rect": [-23.5, 7.0, 45.0, 1.5]},
+    {"name": "south_cross", "rect": [-23.5, -9.0, 45.0, 1.5]}
+  ],
+  "ramp": {
+    "start": [-6.5, 0.0],
+    "run": 6.0,
+    "rise": 0.5,
+    "top_length": 3.0,
+    "width": 4.0,
+    "thickness": 0.12
+  },
+  "parking": {
+    "name": "visitor_parking",
+    "rect": [-10.0, -8.0, 20.0, 5.0],
+    "bays": [
+      {"name": "bay_1", "center": [-8.75, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_2", "center": [-6.25, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_3", "center": [-3.75, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_4", "center": [-1.25, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_5", "center": [1.25, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_6", "center": [3.75, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_7", "center": [6.25, -5.5], "size": [2.5, 5.0]},
+      {"name": "bay_8", "center": [8.75, -5.5], "size": [2.5, 5.0]}
+    ],
+    "stripe_width": 0.06
+  },
+  "lawns": [
+    {"name": "west_lawn", "polygon": [[-34.0, 3.0], [-25.0, 3.0], [-25.0, 7.0], [-34.0, 7.0]]},
+    {"name": "east_lawn", "polygon": [[24.0, 3.0], [34.0, 3.0], [34.0, 7.0], [24.0, 7.0]]},
+    {"name": "south_lawn", "polygon": [[-10.0, -20.0], [10.0, -20.0], [10.0, -11.0], [-10.0, -11.0]]}
+  ],
+  "pond": {
+    "name": "campus_pond",
+    "polygon": [[-5.0, 11.0], [5.0, 11.0], [5.0, 20.0], [-5.0, 20.0]]
+  },
+  "gnss_dropout_zones": [
+    {"name": "science_shadow", "polygon": [[-19.0, 7.25], [-17.0, 7.25], [-17.0, 8.25], [-19.0, 8.25]]},
+    {"name": "library_shadow", "polygon": [[14.0, 7.25], [16.0, 7.25], [16.0, 8.25], [14.0, 8.25]]},
+    {"name": "engineering_shadow", "polygon": [[14.0, -8.75], [16.0, -8.75], [16.0, -7.75], [14.0, -7.75]]}
+  ],
+  "planned_routes": [
+    {"name": "north_buildings", "from": "science_south", "to": "library_south", "waypoints": [[-22.0, 7.75], [20.0, 7.75]]},
+    {"name": "south_buildings", "from": "administration_north", "to": "engineering_north", "waypoints": [[-22.0, -8.25], [20.0, -8.25]]},
+    {"name": "ramp_loop", "from": "science_south", "to": "engineering_north", "waypoints": [[-22.0, 7.75], [-22.0, 0.0], [-6.5, 0.0], [8.5, 0.0], [20.0, 0.0], [20.0, -8.25]]}
+  ],
+  "mutant_wall": {"name": "campus_mutant_wall", "center": [0.5, 0.0, 1.5], "size": [0.25, 4.0, 2.0]}
+}

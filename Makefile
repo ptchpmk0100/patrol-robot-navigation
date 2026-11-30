@@ -165,3 +165,7 @@ demo-video:
 .PHONY: check-voronoi-patrol
 check-voronoi-patrol:
 	python3 tools/check_voronoi_patrol.py $(ARGS)
+
+.PHONY: check-campus
+check-campus:
+	bash tools/run_ros_tool.sh tools/check_campus.py $(ARGS)
