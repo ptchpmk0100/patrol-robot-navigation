@@ -63,6 +63,7 @@ struct Settings {
   int attempts = 3;                    // goal attempts per checkpoint before it is skipped
   double goal_timeout_s = 150.0;       // one attempt may take this long (mission clock) before it is cancelled and counted as failed
   double time_limit_s = 600.0;         // the whole patrol
+  double end_margin_s = 0.0;           // finish this long before the hard time limit
   double dock_reserve_s = 0.0;         // the last part of the time limit is kept for the dock: checkpoints are given up when it begins ("dock_reserve")
   double retry_wait_s = 0.0;           // wait after clearing the costmaps before the next attempt (lets the costmaps refill with fresh scans)
   double hold_grace_s = 0.0;           // a failure this soon after a hold ended does not use up an attempt (the stack is still settling)

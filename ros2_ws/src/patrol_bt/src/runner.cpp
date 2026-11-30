@@ -1,5 +1,5 @@
 // patrol_bt_runner: the ROS 2 side of the patrol tree (ticket 35). Navigator = Nav2's NavigateToPose action plus the two costmap-clearing services.
-// Parameters: ids, xs, ys, inspect_s, optional (parallel arrays for the checkpoints), dock_x, dock_y, attempts, goal_timeout_s, time_limit_s, dock_reserve_s, log_path.
+// Parameters: ids, xs, ys, inspect_s, optional (parallel arrays for the checkpoints), dock_x, dock_y, attempts, goal_timeout_s, time_limit_s, end_margin_s, dock_reserve_s, log_path.
 // Runs on simulated time; writes the patrol log JSON to log_path when the tree ends (and every few seconds while it runs), then exits 0.
 #include <chrono>
 #include <fstream>
@@ -106,6 +106,7 @@ int main(int argc, char ** argv) {
   s.attempts = static_cast<int>(node->declare_parameter<int>("attempts", 3));
   s.goal_timeout_s = node->declare_parameter<double>("goal_timeout_s", 150.0);
   s.time_limit_s = node->declare_parameter<double>("time_limit_s", 600.0);
+  s.end_margin_s = node->declare_parameter<double>("end_margin_s", 0.0);
   s.dock_reserve_s = node->declare_parameter<double>("dock_reserve_s", 0.0);
   s.retry_wait_s = node->declare_parameter<double>("retry_wait_s", 0.0);
   s.hold_grace_s = node->declare_parameter<double>("hold_grace_s", 0.0);

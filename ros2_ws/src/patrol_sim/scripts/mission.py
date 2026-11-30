@@ -176,6 +176,8 @@ def run_bt(nav, t_start):
            "-p", f"dock_x:={float(spec['dock']['position'][0])!r}", "-p", f"dock_y:={float(spec['dock']['position'][1])!r}",
            "-p", f"attempts:={args.bt_attempts}", "-p", "retry_wait_s:=5.0", "-p", "goal_timeout_s:=80.0", "-p", "hold_grace_s:=10.0", "-p", "inspect_margin_s:=1.0", "-p", f"max_hold_s:={args.bt_max_hold_s!r}",
            "-p", f"dock_reserve_s:={min(DOCK_RESERVE_S, DOCK_RESERVE_MAX_SHARE * spec['time_limit_s'])!r}",
+           # Leave room for run-record start-up and shutdown inside the evaluator's hard limit.
+           "-p", f"end_margin_s:={min(15.0, 0.1 * spec['time_limit_s'])!r}",
            *(["-p", "gate_topics:=" + q(f"'{g}'" for g in args.bt_gates.split(","))] if args.bt_gates else []), "-p", f"time_limit_s:={float(spec['time_limit_s'])!r}", "-p", f"log_path:={log_path}"]
     proc = subprocess.Popen(cmd)
     while proc.poll() is None:

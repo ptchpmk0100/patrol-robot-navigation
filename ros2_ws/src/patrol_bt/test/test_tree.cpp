@@ -142,6 +142,46 @@ TEST(Patrol, TheTimeLimitEndsThePatrolAndEverythingLeftIsSkippedWithTheTimeLimit
   EXPECT_EQ(l.dock.reason, "time_limit");
 }
 
+TEST(Patrol, TheDockIsGivenUpAtTheTimeLimitMinusTheEndMargin) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hang = {"0,0"};
+  Settings s;
+  s.time_limit_s = 20.0;
+  s.end_margin_s = 5.0;
+  PatrolTree t({}, dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.dock.status, "skipped");
+  EXPECT_EQ(l.dock.reason, "time_limit");
+  EXPECT_NEAR(l.dock.t_done_s, 15.0, 0.5);
+}
+
+TEST(Patrol, ACheckpointIsGivenUpAtTheTimeLimitMinusTheEndMarginAndDockReserve) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hang = {"1,0"};
+  Settings s;
+  s.time_limit_s = 30.0;
+  s.end_margin_s = 5.0;
+  s.dock_reserve_s = 8.0;
+  PatrolTree t({{"A", 1, 0, 0.0, false}}, dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.checkpoints[0].status, "skipped");
+  EXPECT_EQ(l.checkpoints[0].reason, "dock_reserve");
+  EXPECT_NEAR(l.checkpoints[0].t_done_s, 17.0, 0.5);
+}
+
+TEST(Patrol, AZeroEndMarginKeepsTheOldTimeLimitBehaviour) {
+  auto nav = std::make_shared<Scripted>();
+  nav->hang = {"0,0"};
+  Settings s;
+  s.time_limit_s = 20.0;
+  s.end_margin_s = 0.0;
+  PatrolTree t({}, dock(), s, nav);
+  const PatrolLog & l = run(t, *nav);
+  EXPECT_EQ(l.dock.status, "skipped");
+  EXPECT_EQ(l.dock.reason, "time_limit");
+  EXPECT_NEAR(l.dock.t_done_s, 20.0, 0.5);
+}
+
 TEST(Patrol, TheLogIsJsonWithEveryField) {
   auto nav = std::make_shared<Scripted>();
   PatrolTree t(three(), dock(), Settings{}, nav);

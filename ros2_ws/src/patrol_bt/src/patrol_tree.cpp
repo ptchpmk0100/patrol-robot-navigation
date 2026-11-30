@@ -30,11 +30,12 @@ struct Context {
   double t0 = 0;
   CheckpointLog & entry(int i) { return i < 0 ? log.dock : log.checkpoints[static_cast<size_t>(i)]; }
   const Checkpoint & target(int i) const { return i < 0 ? dock : cps[static_cast<size_t>(i)]; }
-  // why stop number i may not be pursued any more, or nullptr. The dock (i < 0) has until the time limit; a checkpoint stops when the dock reserve begins.
+  // why stop number i may not be pursued any more, or nullptr. The dock (i < 0) has until the end margin; a checkpoint stops when the dock reserve begins.
   const char * spent(int i) const {
     const double t = nav->now_s() - t0;
-    if (t > settings.time_limit_s) { return "time_limit"; }
-    return i >= 0 && t > settings.time_limit_s - settings.dock_reserve_s ? "dock_reserve" : nullptr;
+    const double end_s = settings.time_limit_s - settings.end_margin_s;
+    if (t > end_s) { return "time_limit"; }
+    return i >= 0 && t > end_s - settings.dock_reserve_s ? "dock_reserve" : nullptr;
   }
 };
 
