@@ -5,8 +5,8 @@ Measures how well the scan fits the map at the pose AMCL reports: the share of s
 In a good localization this is high; after the robot is carried somewhere else it collapses. When it stays below `low_ratio` for `bad_s` seconds:
   1. /localization/ok goes false (latched; the patrol tree holds its goal and waits),
   2. AMCL is asked for global localization (/reinitialize_global_localization): particles spread over the free space of the map,
-  3. if a wall is too close, the robot first drives a gentle arc away from it; otherwise it turns in place (angular velocity on cmd_vel_nav, below the
-     collision monitor and the velocity smoother) so scans disambiguate, and, if turning is not enough, drives a short stretch forward when clear,
+  3. if a wall prevents turning, the robot first drives a gentle arc away while keeping a stable forward/reverse choice; otherwise it turns in place
+     (angular velocity on cmd_vel_nav, below the collision monitor and velocity smoother), then drives a short stretch forward when clear,
   4. when the share is back above `ok_ratio` for `ok_s` seconds, /localization/ok goes true again and the tree resumes.
 If recovery has not succeeded after `max_recovery_s`, ok stays false, the robot stands still and the tree times out into a safe stop.
 usage: localization_monitor.py --ros-args -p use_sim_time:=true
@@ -54,6 +54,7 @@ class Monitor(Node):
         self.reinit = self.create_client(Empty, "/reinitialize_global_localization")
         self.scan = None
         self.state = "ok"
+        self.escape_direction = 0
         self.ratio = None
         self.bad_since = self.good_since = self.recovery_start = None
         self.events = []
@@ -112,6 +113,7 @@ class Monitor(Node):
                 if t - self.bad_since >= self.bad_s:
                     self.set_state("recovering")
                     self.recovery_start, self.good_since = t, None
+                    self.escape_direction = 0
                     self.publish_ok(False)
                     if self.reinit.service_is_ready():
                         self.reinit.call_async(Empty.Request())
@@ -143,7 +145,9 @@ class Monitor(Node):
         else:
             ranges = self.scan.ranges
             angles = self.scan.angle_min + np.arange(len(ranges)) * self.scan.angle_increment
-        linear, angular = recovery_velocity(phase, ranges, angles, spin_rate=self.spin_rate)
+        linear, angular, self.escape_direction = recovery_velocity(
+            phase, ranges, angles, spin_rate=self.spin_rate, direction=self.escape_direction
+        )
         msg = Twist()
         msg.linear.x = linear
         msg.angular.z = angular
