@@ -5,8 +5,8 @@ Measures how well the scan fits the map at the pose AMCL reports: the share of s
 In a good localization this is high; after the robot is carried somewhere else it collapses. When it stays below `low_ratio` for `bad_s` seconds:
   1. /localization/ok goes false (latched; the patrol tree holds its goal and waits),
   2. AMCL is asked for global localization (/reinitialize_global_localization): particles spread over the free space of the map,
-  3. the robot turns in place (angular velocity on cmd_vel_nav, below the collision monitor and the velocity smoother) so the scans disambiguate,
-     and, if turning is not enough, drives a short stretch forward when the way ahead is free,
+  3. if a wall is too close, the robot first drives a gentle arc away from it; otherwise it turns in place (angular velocity on cmd_vel_nav, below the
+     collision monitor and the velocity smoother) so scans disambiguate, and, if turning is not enough, drives a short stretch forward when clear,
   4. when the share is back above `ok_ratio` for `ok_s` seconds, /localization/ok goes true again and the tree resumes.
 If recovery has not succeeded after `max_recovery_s`, ok stays false, the robot stands still and the tree times out into a safe stop.
 usage: localization_monitor.py --ros-args -p use_sim_time:=true
@@ -27,6 +27,7 @@ from tf2_ros import Buffer, TransformListener
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "src"))      # symlink install: this file lives in the repository
 from patrol_safety.hit_ratio import hit_ratio, occupied_dilated  # noqa: E402
+from patrol_safety.recovery_motion import recovery_velocity  # noqa: E402
 
 
 class Monitor(Node):
@@ -133,24 +134,19 @@ class Monitor(Node):
                 self.set_state("ok")
                 self.publish_ok(True)
 
-    def free_ahead(self):
-        s = self.scan
-        if s is None:
-            return False
-        r = np.asarray(s.ranges, dtype=float)
-        ang = s.angle_min + np.arange(len(r)) * s.angle_increment
-        front = (np.abs(ang) < 0.5) & np.isfinite(r)
-        return bool(front.any() and r[front].min() > 1.5)
-
     def drive(self):
         if self.state != "recovering":
             return
         phase = (self.now() - self.recovery_start) % 20.0         # 12 s of turning, then up to 4 s of forward motion when the way is free, then repeat
+        if self.scan is None:
+            ranges, angles = [], []
+        else:
+            ranges = self.scan.ranges
+            angles = self.scan.angle_min + np.arange(len(ranges)) * self.scan.angle_increment
+        linear, angular = recovery_velocity(phase, ranges, angles, spin_rate=self.spin_rate)
         msg = Twist()
-        if phase < 12.0:
-            msg.angular.z = self.spin_rate
-        elif phase < 16.0 and self.free_ahead():
-            msg.linear.x = 0.25
+        msg.linear.x = linear
+        msg.angular.z = angular
         self.cmd.publish(msg)
 
 
