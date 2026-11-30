@@ -41,7 +41,7 @@ Reading: the risk-aware plugin swaps in by configuration only, costs nothing in 
 
 The baseline compared against here is the run of 2026-11-23 (worst clearance 0.076 m), whose tables and planner log lines are committed under `benchmarks/h2h_baseline/`. Baseline results differ between runs: the committed `benchmarks/dev_baseline.json`, measured earlier, has 100 / 100 and 0.063 m; a run from a clean clone on 2026-11-26 had 97 / 100 (2 failed starts, 1 failed run), 0 collisions and 0.079 m.
 
-**3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
+**3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Chosen: rko-lio (accepted as final on 2026-11-30); fast-lio2 and glim were not run.
 
 **Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays); safety (with the watchdog and patrol behaviour tree on, both off by default, on world 101: `make check-safety` passed in one run at `3c50d67`); patrol behaviour tree (skips with a recorded reason; `make check-bt` passed in one run at `3c50d67`, with the dock reached in 10 / 10 cases). The two later commits change only kidnap recovery.
 
@@ -60,7 +60,7 @@ The baseline compared against here is the run of 2026-11-23 (worst clearance 0.0
   least 0.10 m is wanted in every run.
 - `make check-plugin-swap` fails only on a wrong configuration, mismatched worlds or a plugin that did not load. It reports regressions and the 1.2 time limit but does not fail on them.
   The head-to-head tables also do not count a failed start or an abort against a planner.
-- `fast-lio2` was not built (blocked), so `glim` was not run either, although the rule calls for it when every mean ATE is above 0.30 m. The 3D method choice stays provisional.
+- `fast-lio2` was not built (blocked), so `glim` was not run either, although the rule calls for it when every mean ATE is above 0.30 m. rko-lio was accepted as the 3D method without them, so the rule was not carried out in full.
 - The reproduction from a clean checkout ran once, on the same machine.
 - Reproduction of the development benchmark: `make check-benchmark-dev` (about 2 hours on a 12-core laptop).
 
