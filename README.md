@@ -23,6 +23,8 @@ flowchart LR
 
 The navigation stack has no write access to the run record; a status message from the stack never passes a check.
 
+[Current demo video](media/patrol_demo_v4.mp4): a single recorded run with the behaviour tree, `config/stack_risk_planner.yaml` and watchdog on passed the evaluator with 0 collisions, a 173.7 s mission and 0.44 m minimum clearance. It was recorded at commit `af4af06`. Mesh attribution is in [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md).
+
 ## Results (all simulated, CPU only, 12 cores)
 
 **Sealed benchmark** (ticket 39): 10 world seeds generated once and committed only as a hash, stack frozen under the git tag `sealed-stack-v1`, 5 repeats per world, run once (outputs/sealed/20261124-214439). A failed start counts as a failed run.
@@ -41,29 +43,25 @@ The baseline compared against here is the run of 2026-11-23 (worst clearance 0.0
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Provisional choice rko-lio; fast-lio2 and glim were not run.
 
-**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays), safety (with the watchdog and the patrol behaviour tree on, both off by default, on world 101: a 5 s LiDAR gap did not end the mission in 8 of 8 runs, and a killed controller left the robot standing after 0.8 to 1.3 s, but `make check-safety` is red on that case, see below), patrol behaviour tree (skips with a recorded reason; `make check-bt` is red, see below).
+**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays); safety (with the watchdog and patrol behaviour tree on, both off by default, on world 101: `make check-safety` passed in one run at `3c50d67`); patrol behaviour tree (skips with a recorded reason; `make check-bt` passed in one run at `3c50d67`, with the dock reached in 10 / 10 cases). The two later commits change only kidnap recovery.
 
 ## Known gaps
 
-- Kidnap recovery passes `make check-kidnap` on the check's own seeds 300 to 304 (10 of 10 events, 16 to 44 s, limit 90 s) but not reliably elsewhere: on
-  seeds 320 to 324, which nothing was tuned on, it recovered 8 of 10. In one run global relocalization failed and is not retried; in another the second
-  kidnap came after the mission had ended and so tested nothing. The first of these runs also did not end in a safe stop. The recovery was not part of the sealed stacks.
+- Kidnap recovery is red. A single `make check-kidnap` run recovered 8 of 9 events within 90 s with 0 collisions; a single run on unseen seeds 340 to 344 recovered 9 of 10. Seed 303 was teleported in the last seconds after the dock was marked visited, so the mission ended before recovery. Seed 304 ended before its second planned teleport, which the check counts as a failure. On seed 340 the localization monitor declared itself localized at a 0.905 hit ratio despite about 14 m true error; recovery took 104.6 s. Neither unrecovered event involved a safety-layer-throttled turn. The recovery was not part of the sealed stacks.
+- When the nearest laser return is below 0.64 m and a turn is not possible, recovery first drives a short arc away. Post-safety-layer records show 2 direction changes across 182 escape commands in those two runs, a lower bound. The direction is forgotten once clearance reaches 0.64 m, and rear-corner obstacles fall outside both sensing sectors; no failure from that blind spot was observed.
 - The Voronoi patrol criterion is not met by either design. Via points through Smac: 98 / 100 runs, worst clearance 0.027 m against the baseline's 0.076 m.
   Path sent straight to the controller (tried after the sealed run, then reverted): 87 / 100 runs, worst clearance 0.059 m, mission time ratio 1.011 median and 1.062 worst world. All 13 failed runs have a
   controller abort after repeated `collision ahead`; this path has no replanning or recovery, and a later leg starts where the missed stop is, not where the robot is.
   Work on it stopped here. Both are written in Python and follow the mission's checkpoint order: they do not use `nav2-route-server`, pick no cycle and are not C++ plugins, as the plan had it.
-- `make check-safety` is red on the killed-controller case in all 8 runs of 2026-11-26. The robot stands still within the 2 s limit, but the recording ends so soon afterwards that
-  the braking falls into the last second the safe-stop rule looks at (0.08 to 0.30 m moved, limit 0.05 m). The two green runs of 2026-11-24 passed at 0.044 and 0.045 m.
-- `make check-bt` is red: with a blocked corridor the dock was reached in 9 of 10 runs where it was reachable. In the other, two skipped checkpoints used up the time limit.
-- The patrol behaviour tree shows no clear gain on the worlds where the baseline missed the dock (12 of 15 runs end at the dock against 10 of 15; one world got
-  worse, 2 of 5 against 3 of 5). Under sensor faults it completes no extra case, and `check-faults` with the tree is red: in two cases the run hits the time limit
-  because the tree keeps trying a checkpoint and leaves no time to return to the dock.
+- In a single behaviour-tree fault run, `tools/run_faults_check.sh --command-extra=--bt` passed. The two wedged-robot cases ended in a safe stop at about 232 s of 240 s, but did not complete the mission; the wedge cause is not fixed, and a very slow start-up could still exceed the limit. The check without the tree was not rerun.
+- The behaviour tree now aims to finish 15 s, or 10 percent of the limit if smaller, before the mission deadline. A dock reachable only in that margin is given up. Inspection and retry waits do not check the deadline, though they take at most a few seconds with current specs, and `end_margin_s` is not validated against negative or NaN values.
+- On the three dynamic worlds where the stored baseline missed the dock, behaviour-tree runs completed 15 / 15 against the baseline's 10 / 15: movers s200 5 / 5 against 4 / 5 (`outputs/dynamic/20261126-144645`), movers s203 5 / 5 against 3 / 5 (`outputs/dynamic/20261126-150305`), and block s206 5 / 5 against 3 / 5 (`outputs/dynamic/20261130-131038`). These were 5 runs per world, do not replay exactly and were measured before the end-margin change; before the dock reserve was added the tree got 12 / 15, and earlier analysis found that the movers-world gain cannot be credited to goal retry.
 - The longer emergency-stop zone (`stack_estop_zone.yaml`) does not meet its target: halt clearance 0.248, 0.668, 0.708, 0.391 and 0.090 m in 5 runs, where at
   least 0.10 m is wanted in every run.
 - `make check-plugin-swap` fails only on a wrong configuration, mismatched worlds or a plugin that did not load. It reports regressions and the 1.2 time limit but does not fail on them.
   The head-to-head tables also do not count a failed start or an abort against a planner.
 - `fast-lio2` was not built (blocked), so `glim` was not run either, although the rule calls for it when every mean ATE is above 0.30 m. The 3D method choice stays provisional.
-- The demo video has not been recorded. The reproduction from a clean checkout ran once, on the same machine.
+- The reproduction from a clean checkout ran once, on the same machine.
 - Reproduction of the development benchmark: `make check-benchmark-dev` (about 2 hours on a 12-core laptop).
 
 ## Commands
