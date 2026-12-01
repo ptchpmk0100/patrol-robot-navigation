@@ -114,9 +114,9 @@ def _synthetic_run():
     return truth, estimate, zones
 
 
-def test_proposed_score_accepts_a_well_tracked_run():
+def test_approved_score_accepts_a_well_tracked_run():
     verdict = score_run(*_synthetic_run())
-    assert verdict["proposed"] is True
+    assert verdict["approved"] is True
     assert verdict["limits"] == {
         "outside_p95_m": 1.5,
         "outside_max_m": 3.0,
@@ -128,14 +128,14 @@ def test_proposed_score_accepts_a_well_tracked_run():
     assert verdict["pass"] is True
 
 
-def test_proposed_score_rejects_a_five_metre_offset_mutant():
+def test_approved_score_rejects_a_five_metre_offset_mutant():
     truth, estimate, zones = _synthetic_run()
     verdict = score_run(truth, mutant_offset_estimates(estimate, 5.0), zones)
     assert verdict["pass"] is False
     assert any("outside" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_divergence_inside_a_dropout_zone():
+def test_approved_score_rejects_divergence_inside_a_dropout_zone():
     truth, estimate, zones = _synthetic_run()
     for row in estimate:
         if 10 <= row["t"] <= 15:
@@ -145,7 +145,7 @@ def test_proposed_score_rejects_divergence_inside_a_dropout_zone():
     assert any("inside" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_recovery_slower_than_ten_seconds():
+def test_approved_score_rejects_recovery_slower_than_ten_seconds():
     truth, estimate, zones = _synthetic_run()
     for row in estimate:
         if 10 <= row["t"] <= 26:
@@ -155,21 +155,21 @@ def test_proposed_score_rejects_recovery_slower_than_ten_seconds():
     assert any("recovery" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_too_few_samples():
+def test_approved_score_rejects_too_few_samples():
     truth, estimate, zones = _synthetic_run()
     verdict = score_run(truth[:5], estimate[:5], zones)
     assert verdict["pass"] is False
     assert any("too few" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_an_estimate_that_stops_publishing():
+def test_approved_score_rejects_an_estimate_that_stops_publishing():
     truth, estimate, zones = _synthetic_run()
     verdict = score_run(truth, estimate[:20], zones)
     assert verdict["pass"] is False
     assert any("stopped publishing" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_queued_estimates_with_regressing_timestamps():
+def test_approved_score_rejects_queued_estimates_with_regressing_timestamps():
     truth, estimate, zones = _synthetic_run()
     estimate[10], estimate[11] = estimate[11], estimate[10]
     verdict = score_run(truth, estimate, zones)
@@ -177,7 +177,7 @@ def test_proposed_score_rejects_queued_estimates_with_regressing_timestamps():
     assert any("timestamps were not strictly increasing" in failure for failure in verdict["failures"])
 
 
-def test_proposed_score_rejects_nonfinite_truth_instead_of_passing_nan_metrics():
+def test_approved_score_rejects_nonfinite_truth_instead_of_passing_nan_metrics():
     truth, estimate, zones = _synthetic_run()
     truth[12]["x"] = math.nan
     verdict = score_run(truth, estimate, zones)
@@ -190,6 +190,13 @@ def test_scored_mode_cannot_pass_when_the_run_itself_has_a_plumbing_failure():
     combined = check_gnss.include_run_problems(verdict, ["fixed route did not complete"])
     assert combined["pass"] is False
     assert "fixed route did not complete" in combined["failures"]
+
+
+def test_scored_mode_is_the_default_without_an_approval_flag(monkeypatch, tmp_path):
+    truth, estimate, zones = _synthetic_run()
+    monkeypatch.setattr(check_gnss, "run_route", lambda *_args, **_kwargs: ({"problems": []}, truth, estimate, zones))
+    monkeypatch.setattr(check_gnss.sys, "argv", ["check_gnss.py", "--run-root", str(tmp_path / "run")])
+    assert check_gnss.main() == 0
 
 
 def test_both_filters_hold_lateral_velocity_at_zero():

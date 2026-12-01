@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check campus GNSS plumbing or, after owner approval, proposed accuracy limits.
+"""Check campus GNSS plumbing or approved accuracy limits.
 
 Both modes drive the same fixed route (the driver, not the estimator, steers on
 simulator truth) and fail on broken plumbing. Smoke mode does not retain truth
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from patrol_gnss.core import (PROPOSED_LIMITS, dropout_zone_at, gnss_outage_failures,  # noqa: E402
+from patrol_gnss.core import (APPROVED_LIMITS, dropout_zone_at, gnss_outage_failures,  # noqa: E402
                               mutant_offset_estimates, position_at_timestamp, route_window, score_run)
 from patrol_worlds import campus  # noqa: E402
 
@@ -429,15 +429,10 @@ def run_route(run_root, keep_samples):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--smoke", action="store_true", help="plumbing only; never reports or saves truth-error statistics")
-    parser.add_argument("--owner-approved", action="store_true",
-                        help="required for scored mode after the owner approves proposed limits")
     parser.add_argument("--run-root", type=Path,
                         default=ROOT / "outputs/campus" / f'check-gnss-{time.strftime("%Y%m%d-%H%M%S")}-{os.getpid()}',
                         help="new run folder")
     args = parser.parse_args()
-    if not args.smoke and not args.owner_approved:
-        print("check-gnss: scored mode refused; proposed limits require owner approval (--owner-approved)")
-        return 2
 
     try:
         result, truth, estimate, zones = run_route(args.run_root, keep_samples=not args.smoke)
@@ -458,7 +453,7 @@ def main():
     if mutant["pass"]:
         verdict["failures"].append("5 m offset negative control unexpectedly passed")
         verdict["pass"] = False
-    print("check-gnss scored: PROPOSED limits " + json.dumps(PROPOSED_LIMITS, sort_keys=True))
+    print("check-gnss scored: APPROVED limits " + json.dumps(APPROVED_LIMITS, sort_keys=True))
     print("check-gnss scored: normal " + json.dumps(verdict, sort_keys=True))
     print("check-gnss scored: negative_control " + json.dumps(mutant, sort_keys=True))
     return 0 if verdict["pass"] and not mutant["pass"] else 1

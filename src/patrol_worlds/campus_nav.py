@@ -5,7 +5,7 @@ Pass rules, fixed before the first route run:
   * no part of the footprint enters a lawn or the pond,
   * no contact with anything but the ground (the routes avoid the ramp, so it counts too),
   * a complete record: the drive starts at the first entrance with no pose gap and contact data throughout,
-  * the robot comes within ``ENTRANCE_RADIUS_M`` of the destination entrance (proposed, not yet owner-approved).
+  * the robot comes within ``ENTRANCE_RADIUS_M`` of the destination entrance.
 """
 from __future__ import annotations
 

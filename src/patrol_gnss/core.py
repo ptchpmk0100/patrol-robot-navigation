@@ -6,8 +6,8 @@ from collections import deque
 METRES_PER_DEGREE = 111_319.49079327357
 GNSS_HORIZONTAL_NOISE_M = 1.0
 
-# Proposed limits fixed for owner review before any scored campus run.
-PROPOSED_LIMITS = {
+# Approved GNSS scoring limits; approved by the owner 2026-12-01.
+APPROVED_LIMITS = {
     "outside_p95_m": 1.5,
     "outside_max_m": 3.0,
     "inside_max_m": 4.0,
@@ -160,14 +160,14 @@ def _recovery_time(matched, exit_t):
             continue
         if row["zone"] is not None:
             return None
-        if row["error"] > PROPOSED_LIMITS["recovery_error_m"]:
+        if row["error"] > APPROVED_LIMITS["recovery_error_m"]:
             held_since = None
         else:
             held_since = row["t"] if held_since is None else held_since
-            if row["t"] - held_since >= PROPOSED_LIMITS["recovery_hold_s"]:
+            if row["t"] - held_since >= APPROVED_LIMITS["recovery_hold_s"]:
                 recovered = held_since - exit_t
-                return recovered if recovered <= PROPOSED_LIMITS["recovery_time_s"] else None
-        if held_since is None and row["t"] > exit_t + PROPOSED_LIMITS["recovery_time_s"]:
+                return recovered if recovered <= APPROVED_LIMITS["recovery_time_s"] else None
+        if held_since is None and row["t"] > exit_t + APPROVED_LIMITS["recovery_time_s"]:
             return None
     return None
 
@@ -196,7 +196,7 @@ def _interpolated_estimate(t, estimates, start):
 
 
 def score_run(truth_samples, estimate_samples, zones):
-    """Score timestamped map-frame positions against the proposed GNSS limits.
+    """Score timestamped map-frame positions against the approved GNSS limits.
 
     This pure function is for scored mode only. Smoke mode must not call it or
     expose any error statistic against simulator truth.
@@ -212,7 +212,7 @@ def score_run(truth_samples, estimate_samples, zones):
     if len(truth) < MIN_MATCHED_SAMPLES or len(estimate) < MIN_MATCHED_SAMPLES:
         failures.append(f"too few samples (truth={len(truth)}, estimate={len(estimate)}, need {MIN_MATCHED_SAMPLES})")
     if not truth or not estimate:
-        return {"pass": False, "proposed": True, "limits": dict(PROPOSED_LIMITS), "metrics": {}, "failures": failures}
+        return {"pass": False, "approved": True, "limits": dict(APPROVED_LIMITS), "metrics": {}, "failures": failures}
     if estimate[0]["t"] - truth[0]["t"] > MAX_ESTIMATE_ENDPOINT_LAG_S:
         failures.append("estimate started publishing too late")
     if truth[-1]["t"] - estimate[-1]["t"] > MAX_ESTIMATE_ENDPOINT_LAG_S:
@@ -238,16 +238,16 @@ def score_run(truth_samples, estimate_samples, zones):
     if outside:
         metrics["outside_p95_m"] = _percentile_95(outside)
         metrics["outside_max_m"] = max(outside)
-        if metrics["outside_p95_m"] > PROPOSED_LIMITS["outside_p95_m"]:
-            failures.append("outside dropout proposed 95th-percentile limit exceeded")
-        if metrics["outside_max_m"] > PROPOSED_LIMITS["outside_max_m"]:
-            failures.append("outside dropout proposed maximum limit exceeded")
+        if metrics["outside_p95_m"] > APPROVED_LIMITS["outside_p95_m"]:
+            failures.append("outside dropout approved 95th-percentile limit exceeded")
+        if metrics["outside_max_m"] > APPROVED_LIMITS["outside_max_m"]:
+            failures.append("outside dropout approved maximum limit exceeded")
     else:
         failures.append("no matched samples outside dropout zones")
     if inside:
         metrics["inside_max_m"] = max(inside)
-        if metrics["inside_max_m"] > PROPOSED_LIMITS["inside_max_m"]:
-            failures.append("inside dropout proposed maximum limit exceeded")
+        if metrics["inside_max_m"] > APPROVED_LIMITS["inside_max_m"]:
+            failures.append("inside dropout approved maximum limit exceeded")
     else:
         failures.append("no matched samples inside dropout zones")
 
@@ -261,11 +261,11 @@ def score_run(truth_samples, estimate_samples, zones):
     for zone, exit_t in exits:
         time_s = _recovery_time(matched, exit_t)
         if time_s is None:
-            failures.append(f"recovery after {zone} exceeded proposed 10.0 s limit")
+            failures.append(f"recovery after {zone} exceeded approved 10.0 s limit")
         else:
             recovery.append({"zone": zone, "time_s": time_s})
     if not exits:
         failures.append("no completed dropout-zone traversal")
     metrics["recoveries"] = recovery
-    return {"pass": not failures, "proposed": True, "limits": dict(PROPOSED_LIMITS),
+    return {"pass": not failures, "approved": True, "limits": dict(APPROVED_LIMITS),
             "metrics": metrics, "failures": failures}

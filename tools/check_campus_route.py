@@ -243,7 +243,7 @@ def main():
     (args.run_root / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
     failed = [r["route"] for r in results if not r["pass"]]
     print(f"check-campus-route: {'ok' if not failed else 'FAIL ' + ', '.join(failed)} "
-          f"(entrance radius {campus_nav.ENTRANCE_RADIUS_M} m is proposed, not owner-approved); folder {args.run_root}")
+          f"(entrance radius {campus_nav.ENTRANCE_RADIUS_M} m); folder {args.run_root}")
     return 1 if failed else 0
 
 
