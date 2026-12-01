@@ -145,8 +145,8 @@ def test_an_incomplete_record_cannot_pass(layout, damage, word):
 
 
 def test_off_paving_share_counts_any_part_of_the_footprint(layout):
-    # centred on the 1.5 m north path: on paving; 0.4 m off centre: a side hangs over the edge
-    assert campus_nav.off_paving_fraction(layout, _drive((0, 7.75), (0, 8.15))) == 0.5
+    # centred on the widened north path: on paving; centre y = 8.8: one side hangs over the y = 8.95 edge
+    assert campus_nav.off_paving_fraction(layout, _drive((0, 7.75), (0, 8.8))) == 0.5
 
 
 def test_a_drivable_ramp_keeps_only_its_side_edges_in_the_map(layout):

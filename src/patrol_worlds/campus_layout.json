@@ -28,8 +28,8 @@
     {"name": "central_east", "rect": [8.5, -2.0, 23.5, 4.0]},
     {"name": "west_spine", "rect": [-23.5, -8.25, 3.0, 16.0]},
     {"name": "east_spine", "rect": [18.5, -8.25, 3.0, 16.0]},
-    {"name": "north_cross", "rect": [-23.5, 7.0, 45.0, 1.5]},
-    {"name": "south_cross", "rect": [-23.5, -9.0, 45.0, 1.5]}
+    {"name": "north_cross", "rect": [-23.5, 6.25, 45.0, 2.7]},
+    {"name": "south_cross", "rect": [-23.5, -9.45, 45.0, 2.7]}
   ],
   "ramp": {
     "start": [-6.5, 0.0],

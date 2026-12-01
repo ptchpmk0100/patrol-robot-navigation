@@ -173,6 +173,12 @@ def test_lawns_and_pond_do_not_overlap_paved_areas():
             assert not _polygons_overlap(keepout["polygon"], paved["polygon"]), (keepout["name"], paved["name"])
 
 
+def test_every_paved_path_is_at_least_two_and_a_half_metres_wide():
+    layout = campus.load_layout()
+    for path in layout["paved_paths"]:
+        assert min(path["rect"][2:]) >= 2.5, path["name"]
+
+
 def test_no_paved_area_overlaps_a_building():
     md = campus.build_world().metadata
     for paved in md["paved_areas"]:
