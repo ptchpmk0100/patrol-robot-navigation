@@ -2,7 +2,7 @@
 <package format="3">
   <name>patrol_bt</name>
   <version>0.1.0</version>
-  <description>Patrol behaviour tree (BehaviorTree.CPP v4): go to each checkpoint, inspect, skip with a recorded reason after repeated failure, return and dock. Ticket 35.</description>
+  <description>Patrol behaviour tree (BehaviorTree.CPP v4): go to each checkpoint, inspect, skip with a recorded reason after repeated failure, return and dock.</description>
   <maintainer email="none@example.com">Khoi</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

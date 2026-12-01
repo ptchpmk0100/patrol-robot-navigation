@@ -516,7 +516,7 @@ wheels = [
 ]
 
 [[package]]
-name = "mobile-robot-sensor-fusion"
+name = "patrol-robot-navigation"
 version = "0.1.0"
 source = { virtual = "." }
 default-groups = ["bakeoff", "dev", "voronoi"]

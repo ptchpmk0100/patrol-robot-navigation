@@ -13,5 +13,5 @@
 - File: `intel.clf`, 16,433,447 bytes,
   SHA-256 `8db0ad6231b48bad4118e6a2dc78e83213b2c306be3b4ed80a90969891abfe7b`.
 
-Used only for a qualitative map (ticket 18). No real-world pose accuracy is
+Used only for a qualitative map. No real-world pose accuracy is
 claimed; the log has no ground truth here.

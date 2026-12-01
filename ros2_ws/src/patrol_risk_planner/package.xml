@@ -2,7 +2,7 @@
 <package format="3">
   <name>patrol_risk_planner</name>
   <version>0.1.0</version>
-  <description>Risk-aware global planner: a plain C++ core (costmap, start and goal in, path out; clearance and moving-obstacle cost terms) and, from ticket 32, the Nav2 plugin around it.</description>
+  <description>Risk-aware global planner: a plain C++ core (costmap, start and goal in, path out; clearance and moving-obstacle cost terms) and a Nav2 plugin around it.</description>
   <maintainer email="none@example.com">Khoi</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

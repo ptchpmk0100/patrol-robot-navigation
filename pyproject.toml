@@ -1,7 +1,7 @@
 [project]
-name = "mobile-robot-sensor-fusion"
+name = "patrol-robot-navigation"
 version = "0.1.0"
-description = "CPU-only MuJoCo mobile-rover localization with independent ground-truth evaluation"
+description = "ROS 2, Gazebo and Nav2 patrol robot with an independent evaluator, plus an earlier MuJoCo warehouse project"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "mujoco-core==4.0.1",
