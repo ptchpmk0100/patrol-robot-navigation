@@ -1,6 +1,6 @@
 # Patrol robot navigation
 
-A simulated patrol robot on **ROS 2 Jazzy, Gazebo Harmonic and Nav2**. It maps a generated indoor floor with a 16-beam 3D LiDAR, localizes on the saved map, visits an ordered list of checkpoints, returns to its dock, and is scored by an evaluator that reads only a simulator ground-truth record. Own methods (a risk-aware planner plugin, a Voronoi patrol planner, a patrol behaviour tree, a watchdog) are measured against the Nav2 baseline on generated worlds, and negative results are kept in the tables.
+A simulated patrol robot on **ROS 2 Jazzy, Gazebo Harmonic and Nav2**. It maps a generated indoor floor with a 16-beam 3D LiDAR, localizes on the saved map, visits an ordered list of checkpoints, returns to its dock, and is scored by an evaluator that reads only a simulator ground-truth record. Own methods (a risk-aware planner plugin, a Voronoi patrol planner, a patrol behaviour tree, a watchdog) are measured against the Nav2 baseline on generated worlds, and negative results are kept in the tables. Phase 3 adds a hand-built outdoor campus with simulated GNSS, GPS-waypoint routes and a ramp; two of its checks fail (see below).
 
 The earlier warehouse project (MuJoCo, own mapping and planning) is kept in [docs/WAREHOUSE.md](docs/WAREHOUSE.md).
 
@@ -45,8 +45,28 @@ The baseline compared against here is the run of 2026-11-23 (worst clearance 0.0
 
 **Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays); safety (with the watchdog and patrol behaviour tree on, both off by default, on world 101: `make check-safety` passed in one run at `3c50d67`); patrol behaviour tree (skips with a recorded reason; `make check-bt` passed in one run at `3c50d67`, with the dock reached in 10 / 10 cases). The two later commits change only kidnap recovery.
 
+## Outdoor campus (phase 3)
+
+A hand-built 70 x 50 m campus with made-up coordinates: buildings, paved paths, a 1:12 ramp, lawns and a pond as keep-out zones. Wheel odometry, IMU and a simulated GNSS receiver (1 m horizontal noise, no fixes inside marked zones near buildings) are fused by two `robot_localization` EKFs and `navsat_transform`. Nav2 drives routes given as latitude and longitude. The campus robot differs from the indoor one: a GNSS receiver, and its chassis mass placed 0.10 m further forward so that the tail does not hit the ramp.
+
+Measured on 2026-12-01 at `9d4ba54`; limits were approved before the first accuracy run.
+
+| check | result |
+|---|---|
+| `check-gnss`: error against ground truth on one fixed route | pass. Outside dropout zones 95th percentile 0.59 m and maximum 0.85 m (limits 1.5 and 3 m); inside 0.23 m (limit 4 m); back within 1.5 m after each zone. All 5 scored runs of the day passed (4 of them before two paths were widened; one is quoted) |
+| `check-ramps`: cross the ramp 5 times, never mark it as an obstacle | pass. 19 of 20 crossings since the chassis mass change passed; one earlier crossing marked a single cell, cause unknown |
+| `check-campus`: ramp drive and a wall that must be hit | pass |
+| `check-campus-route`: 3 GPS routes, no keep-out entry, collision or missed entrance | **fail**: the south route was aborted; the other two passed |
+| `check-campus-benchmark`: 4 variants x 3 routes x 2 repeats | **fail**: 23 of 24 runs ok, 1 hang (parked cars, north route). Combined from a run cut off after 21 and a rerun of one variant |
+
+Variants: unchanged, parked cars, crossing pedestrians, extra GNSS dropout zones. Cars and pedestrians are not in the navigation map. An earlier run had 18 of 24 ok; since then the global costmap was given the laser scan, the chassis mass moved and two paths were widened, so the effect of each is not separated.
+
 ## Known gaps
 
+- Campus: position error of about 0.7 to 1 m can put the estimate against a building, and the planner then refuses to start ("Start occupied") and the goal is aborted. This is within the GNSS limits above. It failed the south route and earlier benchmark runs. The one hang in the final benchmark is different ("no valid path found") and its cause is not known.
+- Campus: part of the robot was off the paving in 33 percent (north), 11 percent (south) and 2 percent (west) of samples of the three routes. This is reported, not a pass rule.
+- Campus: both filters are given the start pose, and heading rests on the gyro from there. The routes never come near a keep-out zone; the evidence for the keep-out filter is a planned path across the pond. Obstacles lower than about 0.26 m can be read as ground by the ramp-safe scan. Pedestrians are boxes moved by the test harness.
+- Campus: the planned comparison of AMCL with a 3D prior-map localizer on the ramp was dropped.
 - Kidnap recovery is red. A single `make check-kidnap` run recovered 8 of 9 events within 90 s with 0 collisions; a single run on unseen seeds 340 to 344 recovered 9 of 10. Seed 303 was teleported in the last seconds after the dock was marked visited, so the mission ended before recovery. Seed 304 ended before its second planned teleport, which the check counts as a failure. On seed 340 the localization monitor declared itself localized at a 0.905 hit ratio despite about 14 m true error; recovery took 104.6 s. Neither unrecovered event involved a safety-layer-throttled turn. The recovery was not part of the sealed stacks.
 - When the nearest laser return is below 0.64 m and a turn is not possible, recovery first drives a short arc away. Post-safety-layer records show 2 direction changes across 182 escape commands in those two runs, a lower bound. The direction is forgotten once clearance reaches 0.64 m, and rear-corner obstacles fall outside both sensing sectors; no failure from that blind spot was observed.
 - The Voronoi patrol criterion is not met by either design. Via points through Smac: 98 / 100 runs, worst clearance 0.027 m against the baseline's 0.076 m.
@@ -72,6 +92,8 @@ make check-benchmark-dev        # 20 worlds x 5 repeats, baseline table
 make check-bakeoff              # 3D odometry bake-off (recordings, replay, ATE, real-time factor)
 make check-planner-core check-voronoi check-plugin-swap
 make check-bt check-safety check-kidnap check-controllers check-benchmark-sealed
+make check-campus check-gnss check-campus-route check-ramps   # outdoor campus
+make check-campus-benchmark     # 24 campus runs, about 40 minutes
 ```
 
 Third-party reference pictures are described, not committed.
