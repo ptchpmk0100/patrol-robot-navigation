@@ -12,6 +12,7 @@ import numpy as np
 
 MAX_SLOPE = math.tan(math.radians(12.0))     # the campus ramp is 1:12 (4.8 degrees)
 STEP_TOLERANCE_M = 0.05                      # height noise allowed between neighbouring ground returns
+MIN_GROUND_ADVANCE_M = 0.1                   # the ground reference only moves outwards, never up a face in place
 MAX_SLOPE_RUN_M = 1.0                        # the slope allowance stops growing here, so about 0.26 m at most
 MAX_OBSTACLE_HEIGHT_M = 1.5                  # above the local ground; higher returns cannot touch the robot
 MIN_RANGE_M = 0.25
@@ -35,7 +36,8 @@ def obstacle_ranges(cloud, sensor_height):
                 break
             r, z = distance[ring, column], height[ring, column]
             if abs(z - ground_z) <= STEP_TOLERANCE_M + MAX_SLOPE * min(MAX_SLOPE_RUN_M, max(0.0, r - ground_r)):
-                ground_r, ground_z = r, z
+                if r - ground_r >= MIN_GROUND_ADVANCE_M:
+                    ground_r, ground_z = r, z
             elif ground_z < z <= ground_z + MAX_OBSTACLE_HEIGHT_M:   # above: obstacle; below: a drop, ignored
                 ranges[column] = r
                 break

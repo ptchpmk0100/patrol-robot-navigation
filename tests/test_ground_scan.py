@@ -65,3 +65,22 @@ def test_a_raised_return_with_nothing_under_it_is_not_taken_for_ground():
     cloud = np.full((16, 1, 3), np.inf)
     cloud[0, 0] = [1.9, 0.0, 0.4 - SENSOR_HEIGHT]
     assert _range(cloud) == pytest.approx(1.9)
+
+
+def _face(distance, height):
+    """Exact, noise-free returns from flat ground with a vertical face ``distance`` ahead."""
+    column = []
+    for elevation in ELEVATIONS:
+        ground_r = SENSOR_HEIGHT / math.tan(-elevation) if elevation < 0 else math.inf
+        r = min(ground_r, distance)
+        z = r * math.tan(elevation)
+        visible = r < math.inf and z + SENSOR_HEIGHT <= height + 1e-9
+        column.append([r, 0.0, z] if visible else [np.inf] * 3)
+    return np.array(column)[:, None, :]
+
+
+@pytest.mark.parametrize("distance", [1.0, 1.1, 1.2, 1.3, 1.4])
+@pytest.mark.parametrize("height", [1.5, 1.7, 3.0])
+def test_a_close_vertical_face_is_not_climbed_as_if_it_were_ground(distance, height):
+    # Neighbouring rings land a few centimetres apart on a near face, each within the step tolerance.
+    assert _range(_face(distance, height)) == pytest.approx(distance, abs=0.02)
