@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 
 from patrol_gnss.core import (GNSS_HORIZONTAL_NOISE_M, DropoutGate, configured_fix_covariance,
                               configured_localization, dropout_zone_at, gnss_outage_failures, metres_to_degrees,
@@ -189,6 +190,14 @@ def test_scored_mode_cannot_pass_when_the_run_itself_has_a_plumbing_failure():
     combined = check_gnss.include_run_problems(verdict, ["fixed route did not complete"])
     assert combined["pass"] is False
     assert "fixed route did not complete" in combined["failures"]
+
+
+def test_both_filters_hold_lateral_velocity_at_zero():
+    # A differential-drive robot cannot move sideways. Left unmeasured, the map
+    # filter's lateral velocity ran away and carried the estimate off during dropouts.
+    config = yaml.safe_load((SIM / "config/campus_localization.yaml").read_text())
+    for name in ("ekf_odom", "ekf_map"):
+        assert config[name]["ros__parameters"]["odom0_config"][7] is True, name
 
 
 SHADOW = [{"name": "shadow", "polygon": [[10, -1], [15, -1], [15, 1], [10, 1]]}]

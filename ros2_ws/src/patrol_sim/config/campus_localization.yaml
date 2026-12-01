@@ -15,10 +15,11 @@ ekf_odom:
     world_frame: odom
     transform_timeout: 0.2
     odom0: /wheel/odom
+    # Fuse zero lateral velocity to enforce non-holonomic motion; leave yaw rate to the IMU.
     odom0_config: [false, false, false,
                    false, false, false,
-                   true,  false, false,
-                   false, false, true,
+                   true,  true,  false,
+                   false, false, false,
                    false, false, false]
     odom0_queue_size: 20
     imu0: /imu/data
@@ -63,11 +64,16 @@ ekf_map:
     initial_estimate_covariance: [1.0, 1.0, 1.0e-9, 1.0, 1.0, 1.0e-9,
                                   1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
                                   1.0, 1.0, 1.0]
+    # Limit position-yaw covariance from rotating map heading during noisy GNSS updates.
+    process_noise_covariance: [0.05, 0.05, 0.06, 0.03, 0.03, 1.0e-4,
+                               0.025, 0.025, 0.04, 0.01, 0.01, 0.02,
+                               0.01, 0.01, 0.015]
     odom0: /wheel/odom
+    # Fuse zero lateral velocity to enforce non-holonomic motion; leave yaw rate to the IMU.
     odom0_config: [false, false, false,
                    false, false, false,
-                   true,  false, false,
-                   false, false, true,
+                   true,  true,  false,
+                   false, false, false,
                    false, false, false]
     odom0_queue_size: 20
     odom1: /odometry/gps
