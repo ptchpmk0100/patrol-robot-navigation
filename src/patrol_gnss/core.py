@@ -269,5 +269,3 @@ def score_run(truth_samples, estimate_samples, zones):
     metrics["recoveries"] = recovery
     return {"pass": not failures, "proposed": True, "limits": dict(PROPOSED_LIMITS),
             "metrics": metrics, "failures": failures}
-
-

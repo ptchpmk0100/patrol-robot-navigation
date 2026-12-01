@@ -173,3 +173,7 @@ check-campus:
 .PHONY: check-gnss
 check-gnss:
 	bash tools/run_ros_tool.sh tools/check_gnss.py $(ARGS)
+
+.PHONY: check-campus-route
+check-campus-route:
+	bash tools/run_ros_tool.sh tools/check_campus_route.py $(ARGS)

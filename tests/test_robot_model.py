@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+import pytest
 import yaml
 
 from patrol_worlds import generated as g
@@ -44,8 +45,9 @@ def test_the_evaluators_robot_footprint_covers_the_wheels():
     assert g.ROBOT["half_width"] >= widest - 1e-9, (g.ROBOT["half_width"], widest)
 
 
-def test_nav2_plans_with_the_same_footprint_as_the_evaluator_judges():
-    text = NAV2.read_text()
+@pytest.mark.parametrize("config", ["nav2_patrol.yaml", "campus_nav2.yaml"])
+def test_nav2_plans_with_the_same_footprint_as_the_evaluator_judges(config):
+    text = (NAV2.parent / config).read_text()
     # local and global costmap, and the collision monitor's approach polygon (it was left at 0.6 m wide when the costmaps were fixed)
     prints = re.findall(r'(?:footprint|points): "(\[\[.*?\]\])"', text)
     assert len(prints) == 3

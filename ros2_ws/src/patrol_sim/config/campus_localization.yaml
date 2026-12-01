@@ -91,4 +91,3 @@ ekf_map:
                   false, false, false]
     imu0_queue_size: 50
     imu0_remove_gravitational_acceleration: false
-
