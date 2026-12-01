@@ -8,6 +8,8 @@ Every number here is from simulation. Folders named under `outputs/` are local r
 
 History was rewritten on 2026-12-01 to remove a personal email address from one line of `ros2_ws/src/patrol_sim/package.xml`. Commit IDs changed. The tag `sealed-stack-v1` moved from `33e474b` to `eec225d`; the tagged files differ from the originally frozen files only in that one line.
 
+Benchmark patrols and the demo video localize on the generator's true map. SLAM mapping (driven on that true map) and localization on the SLAM-built map are checked separately.
+
 | stack | runs passed | worlds all-pass | collisions | median mission time (s) | worst run (s) | time ratio vs baseline (median / worst world) | worst clearance (m) |
 |---|---|---|---|---|---|---|---|
 | Nav2 baseline (Smac 2D + shim + pure pursuit) | 47 / 50 | 9 / 10 | 0 | 112.1 | 140.5 | 1 | 0.031 |

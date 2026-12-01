@@ -6,13 +6,13 @@ A simulated patrol robot built on **ROS 2 Jazzy, Gazebo Harmonic and Nav2**, wit
 
 https://github.com/user-attachments/assets/2db58fcd-565b-483a-b167-fc72118cc99a
 
-*One recorded indoor patrol: three checkpoints and back to the dock, with the LiDAR scan, planned path and driven trail drawn over the scene. This run passed the evaluator with 0 collisions, a 173.7 s mission and 0.44 m minimum clearance (commit `de6b88b`; behaviour tree, risk-aware planner configuration and watchdog on). The factory scene is for the demo only and is not one of the benchmark worlds. The file is also in the repository: [media/patrol_demo_v4.mp4](media/patrol_demo_v4.mp4).*
+*One recorded indoor patrol: three checkpoints and back to the dock, with the LiDAR scan, planned path and driven trail drawn over the scene. This run localized on the generator's true map and passed the evaluator with 0 collisions, a 173.7 s mission and 0.44 m minimum clearance (commit `de6b88b`; behaviour tree, risk-aware planner configuration and watchdog on). The factory scene is for the demo only and is not one of the benchmark worlds. The file is also in the repository: [media/patrol_demo_v4.mp4](media/patrol_demo_v4.mp4).*
 
 <sub>Scene models from [Gazebo Fuel](https://fuel.gazebosim.org) (OpenRobotics): Pallet_Rack, Forklift, Packing_Station, Pallet_Jack and Pallet_Standard by Cole Biesemeyer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), placed and scaled, meshes unmodified; further CC0 models in [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md).</sub>
 
 ## What it does
 
-- **Indoors:** maps a generated floor with a 16-beam 3D LiDAR, localizes on the saved map, visits an ordered list of checkpoints and returns to its dock.
+- **Indoors:** patrols generated floors, visiting an ordered list of checkpoints and returning to its dock. SLAM mapping with a 16-beam 3D LiDAR and localization on the built map are checked on their own.
 - **Own methods, measured against the Nav2 baseline:** a risk-aware global planner plugin (C++), a Voronoi patrol planner, a patrol behaviour tree, and a safety watchdog.
 - **Outdoors:** on a hand-built campus, fuses wheel odometry, IMU and simulated GNSS, follows routes given as latitude and longitude, and crosses a ramp.
 - **Evaluation:** a recorder that listens only to the simulator, benchmark worlds generated from seeds, and a sealed benchmark run once on a frozen stack.
@@ -20,6 +20,8 @@ https://github.com/user-attachments/assets/2db58fcd-565b-483a-b167-fc72118cc99a
 ## Results at a glance
 
 All simulated, on one 12-core laptop. Failures are listed with the passes.
+
+Benchmark patrols and the demo video localize on the generator's true map. SLAM mapping (driven on that true map) and localization on the SLAM-built map are checked separately.
 
 | What was measured | Result |
 |---|---|
@@ -42,12 +44,15 @@ flowchart LR
     G["World generator<br>seeded SDF, rooms and doors"] --> SIM["Gazebo Harmonic<br>diff-drive robot, 3D LiDAR, IMU"]
     SIM --> REC["Ground-truth recorder<br>Gazebo transport only"]
     SIM --> PERC["Scan from the 3D cloud<br>EKF wheel + IMU"]
-    PERC --> LOC["AMCL on the saved map<br>(localization monitor + recovery)"]
+    PERC --> LOC["AMCL on the generator's true map"]
+    LMON["Localization monitor + recovery<br>(optional; off in benchmarks)"] -.-> LOC
     LOC --> PLAN["Global planner<br>Smac 2D or risk-aware plugin"]
     PLAN --> CTRL["Rotation shim + regulated pure pursuit"]
     MAP["Voronoi graph of the map<br>(offline legs)"] -.-> PLAN
-    BT["Patrol behaviour tree<br>go, inspect, retry, skip with reason, dock"] --> PLAN
-    CTRL --> SAFE["Collision monitor, velocity smoother,<br>safety watchdog"]
+    BT["Patrol behaviour tree<br>go, inspect, retry, skip with reason, dock<br>(optional; off in benchmarks)"] --> PLAN
+    CTRL --> SAFE["Collision monitor + velocity smoother"]
+    SAFE -.-> WATCH["Safety watchdog<br>(optional; off in benchmarks)"]
+    WATCH --> SIM
     SAFE --> SIM
     REC --> EVAL["Independent evaluator<br>visits, collisions, clearance, idleness"]
 ```
