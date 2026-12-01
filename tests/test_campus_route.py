@@ -126,12 +126,39 @@ def _record():
     (lambda r: r.update(poses=[]), "no poses"),
 ])
 def test_an_incomplete_record_cannot_pass(layout, damage, word):
-    assert campus_nav.record_problems(layout, "north", _record()) == []
+    assert campus_nav.record_problems(campus_nav.route_points(layout, "north")[0], _record()) == []
     record = _record()
     damage(record)
-    assert any(word in problem for problem in campus_nav.record_problems(layout, "north", record))
+    assert any(word in problem for problem in campus_nav.record_problems(campus_nav.route_points(layout, "north")[0], record))
 
 
 def test_off_paving_share_counts_any_part_of_the_footprint(layout):
     # centred on the 1.5 m north path: on paving; 0.4 m off centre: a side hangs over the edge
     assert campus_nav.off_paving_fraction(layout, _drive((0, 7.75), (0, 8.15))) == 0.5
+
+
+def test_a_drivable_ramp_keeps_only_its_side_edges_in_the_map(layout):
+    static = campus_nav.static_grid(layout, ramp_drivable=True)
+    x, y, length, width = campus_nav.ramp_rect(layout)
+    assert static.value_at(x + length / 2, y + width / 2) == campus_nav.FREE
+    assert static.value_at(x + length / 2, y - 0.05) == campus_nav.LETHAL
+    assert static.value_at(x + length / 2, y + width + 0.05) == campus_nav.LETHAL
+
+
+def test_only_wheels_and_caster_may_touch_a_ramp_that_is_being_crossed():
+    def contact(t, collision):
+        return {"t": t, "entities": ["patrol_bot", "campus_ramp_up"],
+                "collisions": [f"patrol_bot::{collision}", "campus_ramp_up::link::surface"]}
+    wheels = [contact(0.1, "left_wheel::left_wheel_collision"), contact(0.2, "caster::caster_collision")]
+    assert campus_nav.count_collisions(wheels, ramp_drivable=True) == (0, [])
+    assert campus_nav.count_collisions(wheels)[0] == 1
+    chassis = [contact(0.3, "chassis::chassis_collision")]
+    assert campus_nav.count_collisions(chassis, ramp_drivable=True) == (1, ["campus_ramp_up"])
+
+
+def test_lethal_cells_are_counted_only_inside_the_given_rectangle():
+    costmap = {"origin": (0.0, 0.0), "resolution": 1.0, "width": 4, "height": 2,
+               "data": [100, 0, 100, 99,
+                        0, 100, 0, 0]}
+    assert campus_nav.lethal_cells(costmap, [1.0, 0.0, 3.0, 1.0]) == (3, 1)     # (cells covered, lethal)
+    assert campus_nav.lethal_cells(costmap, [10.0, 10.0, 1.0, 1.0]) == (0, 0)

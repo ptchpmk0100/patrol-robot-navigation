@@ -27,6 +27,8 @@ KEEPOUT_MARGIN_M = 0.5      # the keep-out filter is applied after inflation, so
 MAX_POSE_GAP_S = 0.5
 MAX_CONTACT_GAP_S = 1.0
 CONTACT_EPISODE_GAP_S = 0.2
+RAMP_SURFACES = ("campus_ramp_up", "campus_ramp_top", "campus_ramp_down")
+ROLLING_LINKS = ("::left_wheel::", "::right_wheel::", "::caster::")
 # Bare ground either side of the pond: the straight line between them is empty in the static map,
 # so only the keep-out filter makes a planned path go round.
 PROBE_ENDS = ((-8.0, 15.0), (8.0, 15.0))
@@ -82,16 +84,25 @@ def _grid(layout, fill):
     return Grid((xmin, ymin), width, height, bytearray([fill]) * (width * height))
 
 
-def static_grid(layout) -> Grid:
-    """Obstacles: buildings, and the ramp until ticket 44 projects it safely."""
+def ramp_rect(layout):
+    """The ramp's ground rectangle as ``[x, y, length, width]``."""
+    ramp = layout["ramp"]
+    x0, y0 = ramp["start"]
+    return [x0, y0 - ramp["width"] / 2, 2 * ramp["run"] + ramp["top_length"], ramp["width"]]
+
+
+def static_grid(layout, ramp_drivable=False) -> Grid:
+    """Obstacles: buildings, and the ramp (or only its two side edges when it may be crossed)."""
     grid = _grid(layout, FREE)
     for building in layout["buildings"]:
         (x, y), (w, h) = building["center"], building["size"]
         grid.paint(_rect_polygon([x - w / 2, y - h / 2, w, h]), LETHAL)
-    ramp = layout["ramp"]
-    x0, y0 = ramp["start"]
-    grid.paint(_rect_polygon([x0, y0 - ramp["width"] / 2, 2 * ramp["run"] + ramp["top_length"], ramp["width"]]),
-               LETHAL)
+    x, y, length, width = ramp_rect(layout)
+    if ramp_drivable:
+        for edge_y in (y - RESOLUTION_M, y + width):
+            grid.paint(_rect_polygon([x, edge_y, length, RESOLUTION_M]), LETHAL)
+    else:
+        grid.paint(_rect_polygon([x, y, length, width]), LETHAL)
     return grid
 
 
@@ -151,14 +162,20 @@ def footprint_in(pose, polygon) -> bool:
     return any(point_in_polygon(point, polygon) for point in _footprint_points(pose))
 
 
-def count_collisions(contacts):
-    """Contact episodes between the robot and anything but the ground: ``(count, partners)``."""
+def count_collisions(contacts, ramp_drivable=False):
+    """Contact episodes between the robot and anything but the ground: ``(count, partners)``.
+
+    With ``ramp_drivable`` the ramp's surfaces are ground for the wheels and caster, not for the chassis.
+    """
     last, episodes, partners = {}, 0, []
     for row in sorted(contacts, key=lambda r: r["t"]):
         if "patrol_bot" not in row["entities"]:
             continue
         for other in row["entities"]:
             if other in ("patrol_bot", "ground"):
+                continue
+            if ramp_drivable and other in RAMP_SURFACES and any(
+                    link in name for name in row.get("collisions", []) for link in ROLLING_LINKS):
                 continue
             if other not in last or row["t"] - last[other] > CONTACT_EPISODE_GAP_S:
                 episodes += 1
@@ -168,16 +185,16 @@ def count_collisions(contacts):
     return episodes, partners
 
 
-def record_problems(layout, name, record) -> list:
+def record_problems(start, record) -> list:
     """Reasons the simulator record cannot support a pass.
 
-    ``record`` is ``{"complete": bool, "poses": [...], "contacts": [...]}``.
+    ``record`` is ``{"complete": bool, "poses": [...], "contacts": [...]}``; ``start`` is where the drive began.
     """
     poses, contacts = record["poses"], record["contacts"]
     problems = [] if record["complete"] else ["the recorder did not finish its record"]
     if not poses:
         return problems + ["no poses were recorded"]
-    if math.dist((poses[0]["x"], poses[0]["y"]), route_points(layout, name)[0]) > 0.5:
+    if math.dist((poses[0]["x"], poses[0]["y"]), start) > 0.5:
         problems.append("the record does not begin at the route's start entrance")
     if any(b["t"] - a["t"] > MAX_POSE_GAP_S for a, b in zip(poses, poses[1:])):
         problems.append("the pose record has a gap")
@@ -202,6 +219,25 @@ def judge_route(layout, name, samples, collisions, partners) -> dict:
     if not any(math.dist((s["x"], s["y"]), goal) <= ENTRANCE_RADIUS_M for s in samples):
         failures.append(f"missed entrance {ROUTES[name][1]} (never within {ENTRANCE_RADIUS_M} m)")
     return {"pass": not failures, "failures": failures}
+
+
+def lethal_cells(costmap, rect):
+    """``(cells covered, lethal cells)`` of an occupancy-grid costmap inside ``[x, y, width, height]``."""
+    x0, y0, w, h = rect
+    resolution, (ox, oy) = costmap["resolution"], costmap["origin"]
+    covered = lethal = 0
+    for row in range(max(0, int((y0 - oy) / resolution)), costmap["height"]):
+        y = oy + (row + 0.5) * resolution
+        if y > y0 + h:
+            break
+        for col in range(max(0, int((x0 - ox) / resolution)), costmap["width"]):
+            x = ox + (col + 0.5) * resolution
+            if x > x0 + w:
+                break
+            if x >= x0 and y >= y0:
+                covered += 1
+                lethal += costmap["data"][row * costmap["width"] + col] >= 100
+    return covered, lethal
 
 
 def probe_path_problems(layout, path) -> list:

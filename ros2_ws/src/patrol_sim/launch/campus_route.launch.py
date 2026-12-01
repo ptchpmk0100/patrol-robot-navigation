@@ -2,8 +2,9 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import EqualsSubstitution, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -22,6 +23,8 @@ def generate_launch_description():
         DeclareLaunchArgument("layout", description="campus layout JSON of this route's start pose"),
         DeclareLaunchArgument("map", description="generated static map YAML"),
         DeclareLaunchArgument("mask", description="generated keep-out mask YAML"),
+        DeclareLaunchArgument("projection", default_value="ramp_safe",
+                              description="ramp_safe, or naive (height cut; the ramp check's negative control)"),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([share, "launch", "campus_gnss.launch.py"])),
             launch_arguments={"world": LaunchConfiguration("world"), "layout": LaunchConfiguration("layout")}.items()),
@@ -29,8 +32,11 @@ def generate_launch_description():
              parameters=[{"config_file": PathJoinSubstitution([share, "config", "campus_lidar_bridge.yaml"]), **sim}]),
         Node(package="tf2_ros", executable="static_transform_publisher", name="base_to_lidar", output="screen",
              arguments=["--z", "0.35", "--frame-id", "base_link", "--child-frame-id", "lidar_link"], parameters=[sim]),
+        Node(package="patrol_sim", executable="ramp_scan.py", name="ramp_scan", output="screen", parameters=[sim],
+             condition=IfCondition(EqualsSubstitution(LaunchConfiguration("projection"), "ramp_safe"))),
         Node(package="pointcloud_to_laserscan", executable="pointcloud_to_laserscan_node", name="pointcloud_to_laserscan",
-             output="screen", parameters=[params, sim], remappings=[("cloud_in", "/points"), ("scan", "/scan")]),
+             output="screen", parameters=[params, sim], remappings=[("cloud_in", "/points"), ("scan", "/scan")],
+             condition=UnlessCondition(EqualsSubstitution(LaunchConfiguration("projection"), "ramp_safe"))),
         nav2("nav2_map_server", "map_server", extra=[{"yaml_filename": LaunchConfiguration("map")}]),
         nav2("nav2_map_server", "map_server", "keepout_mask_server",
              extra=[{"yaml_filename": LaunchConfiguration("mask")}]),

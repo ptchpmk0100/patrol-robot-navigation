@@ -51,7 +51,7 @@ def read_record(path):
         elif row["type"] == "pose" and "patrol_bot" in row["poses"]:
             x, y, _z, qx, qy, qz, qw = row["poses"]["patrol_bot"]
             yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
-            record["poses"].append({"t": row["t"], "x": x, "y": y, "yaw": yaw})
+            record["poses"].append({"t": row["t"], "x": x, "y": y, "z": _z, "yaw": yaw})
         elif row["type"] == "contact":
             record["contacts"].append(row)
     return record
@@ -88,8 +88,8 @@ def _other_stack_problems(node):
     return check_gnss.publisher_count_problems(actual, expected)
 
 
-def _send_route(layout, name, log):
-    """Probe the keep-out filter, then send the route; return (succeeded, detail, probe problems)."""
+def _send_route(layout, waypoints, log, probe_keepout=True, watch=None, sim_limit_s=SIM_TIME_LIMIT_S):
+    """Probe the keep-out filter, then send the waypoints; return (succeeded, detail, probe problems)."""
     import rclpy
     from action_msgs.msg import GoalStatus
     from geographic_msgs.msg import GeoPose
@@ -116,18 +116,20 @@ def _send_route(layout, name, log):
         others = _other_stack_problems(node)
         if others:
             return False, "another stack is on this ROS domain: " + "; ".join(others), ["keep-out probe did not run"]
-        probe = _probe_keepout(node, rclpy, layout)
+        probe = _probe_keepout(node, rclpy, layout) if probe_keepout else []
+        if watch is not None:
+            watch(node)
         client = ActionClient(node, FollowGPSWaypoints, "/follow_gps_waypoints")
         if not client.wait_for_server(timeout_sec=20.0):
             return False, "GPS waypoint action is not available", probe
         goal = FollowGPSWaypoints.Goal()
-        for x, y in campus_nav.route_points(layout, name)[1:]:
+        for x, y in waypoints:
             pose = GeoPose()
             pose.position.latitude, pose.position.longitude = campus_nav.world_to_geodetic(
                 x, y, layout["spherical_coordinates"])
             pose.orientation.w = 1.0
             goal.gps_poses.append(pose)
-        print(f"{name}: GPS waypoints " + json.dumps(
+        print("GPS waypoints " + json.dumps(
             [[p.position.latitude, p.position.longitude] for p in goal.gps_poses]), file=log, flush=True)
         send = client.send_goal_async(goal)
         rclpy.spin_until_future_complete(node, send, timeout_sec=20.0)
@@ -140,7 +142,7 @@ def _send_route(layout, name, log):
             rclpy.spin_once(node, timeout_sec=0.1)
             now = node.get_clock().now().nanoseconds * 1e-9
             sim_start = now if sim_start is None and now > 0 else sim_start
-            if time.monotonic() > wall_end or (sim_start is not None and now - sim_start > SIM_TIME_LIMIT_S):
+            if time.monotonic() > wall_end or (sim_start is not None and now - sim_start > sim_limit_s):
                 return False, "route timed out", probe
         outcome = result.result()
         missed = len(outcome.result.missed_waypoints)
@@ -152,15 +154,15 @@ def _send_route(layout, name, log):
         rclpy.shutdown()
 
 
-def run_route(name, run_dir):
+def drive(run_dir, layout, waypoints, static, launch_args=(), **options):
+    """One simulator drive: return (succeeded, detail, probe problems, record)."""
     run_dir.mkdir(parents=True)
-    layout = start_layout(name)
     layout_path = run_dir / "layout.json"
     layout_path.write_text(json.dumps(layout))
     built = campus.build_world(layout)
     world_path = run_dir / "world.sdf"
     world_path.write_text(built.sdf)
-    map_yaml = campus_nav.static_grid(layout).write(run_dir, "map")
+    map_yaml = static.write(run_dir, "map")
     mask_yaml = campus_nav.keepout_grid(layout).write(run_dir, "mask")
     record_path = run_dir / "run_record.jsonl"
     env = dict(os.environ)
@@ -171,21 +173,27 @@ def run_route(name, run_dir):
     check_gnss.active.append(recorder)
     launch = subprocess.Popen(
         ["ros2", "launch", "patrol_sim", "campus_route.launch.py", f"world:={world_path}",
-         f"layout:={layout_path}", f"map:={map_yaml}", f"mask:={mask_yaml}"],
+         f"layout:={layout_path}", f"map:={map_yaml}", f"mask:={mask_yaml}", *launch_args],
         env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     check_gnss.active.append(launch)
     try:
-        succeeded, detail, probe = _send_route(layout, name, log)
+        succeeded, detail, probe = _send_route(layout, waypoints, log, **options)
     finally:
         for process in (launch, recorder):
             check_gnss.stop_process_group(process)
             check_gnss.active.remove(process)
         log.close()
-    record = read_record(record_path)
+    return succeeded, detail, probe, read_record(record_path)
+
+
+def run_route(name, run_dir):
+    layout = start_layout(name)
+    points = campus_nav.route_points(layout, name)
+    succeeded, detail, probe, record = drive(run_dir, layout, points[1:], campus_nav.static_grid(layout))
     poses = record["poses"]
     collisions, partners = campus_nav.count_collisions(record["contacts"])
     verdict = campus_nav.judge_route(layout, name, poses, collisions, partners)
-    verdict["failures"].extend([*campus_nav.record_problems(layout, name, record), *probe])
+    verdict["failures"].extend([*campus_nav.record_problems(points[0], record), *probe])
     if not succeeded:
         verdict["failures"].append("navigation did not finish: " + detail)
     verdict["pass"] = not verdict["failures"]
@@ -195,18 +203,23 @@ def run_route(name, run_dir):
             "run_dir": str(run_dir)}
 
 
+def prepare_environment(run_root):
+    """Isolate this check's ROS domain and Gazebo partition, and clean up on signals."""
+    run_root.mkdir(parents=True, exist_ok=False)
+    os.environ.update(check_gnss.ros_environment_for_run(os.getpid(), run_root))
+    os.environ["GZ_PARTITION"] = f"campus-route-{os.getpid()}"
+    os.environ["GZ_SIM_RESOURCE_PATH"] = str(ROOT / "ros2_ws/src/patrol_sim/models")
+    signal.signal(signal.SIGINT, check_gnss._handle_shutdown_signal)
+    signal.signal(signal.SIGTERM, check_gnss._handle_shutdown_signal)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run-root", type=Path,
                         default=ROOT / "outputs/campus" / f'route-{time.strftime("%Y%m%d-%H%M%S")}-{os.getpid()}')
     parser.add_argument("--route", choices=sorted(campus_nav.ROUTES), action="append", help="default: all routes")
     args = parser.parse_args()
-    args.run_root.mkdir(parents=True, exist_ok=False)
-    os.environ.update(check_gnss.ros_environment_for_run(os.getpid(), args.run_root))
-    os.environ["GZ_PARTITION"] = f"campus-route-{os.getpid()}"
-    os.environ["GZ_SIM_RESOURCE_PATH"] = str(ROOT / "ros2_ws/src/patrol_sim/models")
-    signal.signal(signal.SIGINT, check_gnss._handle_shutdown_signal)
-    signal.signal(signal.SIGTERM, check_gnss._handle_shutdown_signal)
+    prepare_environment(args.run_root)
 
     results = []
     for name in args.route or sorted(campus_nav.ROUTES):
