@@ -92,3 +92,7 @@ Run the `check-*` targets from a shell where the project's virtual environment i
 | `docs/` | [Results and known gaps](docs/RESULTS.md), and the earlier warehouse project ([docs/WAREHOUSE.md](docs/WAREHOUSE.md), MuJoCo, own mapping and planning) |
 
 Third-party reference pictures are described, not committed.
+
+## Licence
+
+The project's own code is [MIT licensed](LICENSE). Third-party material keeps its own terms: Gazebo Fuel models seen in the demo video (see [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md)) and the Intel Research Lab laser log behind the real-scan images (see [data/ATTRIBUTION.md](data/ATTRIBUTION.md)).
