@@ -1,3 +1,5 @@
+> Archived earlier project: this document describes a MuJoCo warehouse robot, not the current patrol robot. See the [current project](../README.md).
+
 <div align="center">
 
 # 🏭 Warehouse AMR: sensor fusion, navigation and a physics-verified benchmark
@@ -5,7 +7,7 @@
 **An autonomous mobile robot maps an unknown warehouse from LiDAR, loads a parcel with a robot arm, avoids traffic and
 blockages, delivers to the right conveyor and drives home. Every result is scored by an independent physics replay.**
 
-[![tests](https://github.com/ptchpmk0100/mobile-robot-sensor-fusion/actions/workflows/tests.yml/badge.svg)](https://github.com/ptchpmk0100/mobile-robot-sensor-fusion/actions/workflows/tests.yml)
+[![tests](https://github.com/ptchpmk0100/patrol-robot-navigation/actions/workflows/tests.yml/badge.svg)](https://github.com/ptchpmk0100/patrol-robot-navigation/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![mujoco](https://img.shields.io/badge/simulator-MuJoCo-orange)
 ![cpu](https://img.shields.io/badge/benchmarks-CPU%20only-555)
@@ -57,8 +59,9 @@ return to the depot. Overview camera, robot-follow camera, the robot's own LiDAR
 </picture>
 
 **Sealed held-out benchmark:** 20 unseen generated warehouses × 2 orders × 2 policies, 80 missions and 80 fresh physics
-replays, executed once in 357 s on four CPU cores. The navigation stack and every limit were frozen beforehand and the
-check rejects any change after approval.
+replays, executed once in 357 s on four CPU cores. The navigation stack and every limit were recorded as frozen beforehand.
+The committed evidence was produced in the earlier private repository and cites commits that are absent from this history.
+Its provenance cannot be checked here, and the held-out verification fails in this repository.
 
 | metric | shortest-path baseline | risk-aware | limit |
 |---|:---:|:---:|:---:|
@@ -100,38 +103,40 @@ flowchart LR
 
 - **Independent verification:** status messages can never pass a check. Forged "DELIVERED" traces, premature transfer
   commands and stale evidence are all rejected by acceptance tests.
-- **Honest benchmarking:** development and sealed held-out splits, a SHA-256 manifest commitment published before the
-  run, a frozen-stack guard, paired statistics, bootstrap confidence intervals, a minimum paired-success rule and a
-  named failure taxonomy (no route, stalled, timeout, transfer, localization divergence).
+- **Archived benchmark protocol:** development and sealed held-out splits, a SHA-256 manifest commitment recorded before
+  the run, paired statistics, bootstrap confidence intervals, a minimum paired-success rule and a named failure taxonomy
+  (no route, stalled, timeout, transfer, localization divergence). The frozen-stack record cannot be validated here.
 - **Safety engineering from failure analysis:** command-source tracing in replays exposed corner-sweep collisions, a
   controller trap inside the safety margin, momentum on a low-traction chassis, and a contact counter that sampled once
   per five physics steps. Each fix landed with a regression test.
-- **Reproducible and isolated:** pinned environment (`uv.lock`), hash-pinned public data, GitHub Actions CI, 41 unit tests
-  plus 28 physical acceptance checks in one command, and benchmarks capped to four CPU cores and 4 GiB through
-  `systemd-run`, `taskset` and cgroups with no GPU.
+- **Reproducible and isolated:** pinned environment (`uv.lock`), hash-pinned public data and GitHub Actions CI. `make test`
+  runs 445 tests. `make check-regressions` prints 28 rows: the unit tests plus 27 acceptance gates. Benchmarks are capped
+  to four CPU cores and 4 GiB through `systemd-run`, `taskset` and cgroups with no GPU.
 
 ## Quick start
 
 ```bash
 make setup                 # Python 3.12 environment from uv.lock
-make test                  # unit tests
-make check-regressions     # every acceptance check (physics replays), one table, ~10 min
+make test                  # 445 tests, including the current patrol project
 make benchmark             # EKF vs odometry, 50 seeded runs
-make fetch-real-scan && make real-scan-replay   # real-laser maps in outputs/
+make fetch-real-scan
+make real-scan-replay      # real-laser maps in outputs/
 
 # GPU-rendered videos (EGL) into outputs/
-make industrial-final-demo
-make generated-preview SEED=9011 FAMILY=cross ORDER=bay_a POLICY=risk
 make industrial-preview
+make generated-preview SEED=9011 FAMILY=cross ORDER=bay_a POLICY=risk
+make courier-preview
+make check-demo-preview    # requires courier-preview first
+make industrial-final-demo
 
-# Benchmarks
-make industrial-development-v2 && make check-industrial-development-v2
-make check-industrial-heldout-v2   # verifies the committed one-shot held-out evidence
+# Development benchmark and regression checks
+make industrial-development-v2
+make check-industrial-development-v2
+make check-regressions     # 28 rows, about 8.5 minutes
 ```
 
 Linux, Python 3.12 and [uv](https://docs.astral.sh/uv/). Benchmarks need a user systemd session (`tools/run_isolated.sh`).
-Videos need ffmpeg and EGL. `make industrial-heldout-v2` already ran and refuses to run again; the sealed manifest is
-private.
+Videos need ffmpeg and EGL. The development benchmark command overwrites `outputs/generated_benchmark/development/`.
 
 ## Repository layout
 
@@ -166,10 +171,10 @@ systemd, cgroups, reproducible and resource-isolated pipelines.
 Simulation only, with no real robot; the real-laser map is qualitative and has no loop closure. Generated warehouses
 use primitive rack shapes. Generated missions use a wide scan-match gate, so aliasing protection is effectively off
 there. The held-out paired-success rate (0.83) and the clearance-gain interval (0.052–0.110 m) clear their limits by small
-margins. Details are in [docs/METHODS.md](docs/METHODS.md#7-limitations).
+margins. Details are in [METHODS.md](METHODS.md#7-limitations).
 
 ## Data attribution
 
 Intel Research Lab raw laser log provided by Dirk Hähnel via Radish (A. Howard and N. Roy), distributed by the
 University of Freiburg SLAM benchmark (Kümmerle et al., 2009) under the Creative Commons Attribution License. See
-[data/ATTRIBUTION.md](data/ATTRIBUTION.md).
+[data/ATTRIBUTION.md](../data/ATTRIBUTION.md).

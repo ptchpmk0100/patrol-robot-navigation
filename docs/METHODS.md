@@ -1,3 +1,5 @@
+> Archived earlier project: this document covers only the MuJoCo warehouse robot, not the current patrol robot. See the [current project](../README.md).
+
 # Methods, evaluation protocol and results
 
 This document describes how the system works and how every reported number was
@@ -95,12 +97,13 @@ the commands in fresh physics. A mission's own status text can never pass a chec
   estimator, footprint and recovery; per world and order the runner records
   success, contacts, clearance, time, path length, map coverage and map IoU, and
   replays every trace in fresh physics.
-- **Development vs held-out:** limits were frozen before tuning. Eight
-  development worlds were used for calibration. Twenty further worlds were
-  sealed (seeds stored privately; only a SHA-256 commitment was published),
-  then executed **exactly once** after the navigation stack was frozen. The
-  check rejects a held-out run if the stack or the limits changed after
-  approval, if the manifest hash does not match, or if the evidence is stale.
+- **Development vs held-out:** the archived protocol says limits were frozen
+  before tuning. Eight development worlds were used for calibration. Twenty
+  further worlds were sealed, with only a SHA-256 seed commitment stored before
+  they were executed **exactly once** after the navigation stack was frozen.
+  The committed held-out evidence was produced in the earlier private repository
+  and cites commits that are absent from this history. Its provenance cannot be
+  checked here, and held-out verification fails in this repository.
 - **Statistics:** medians over successful pairs, a required minimum share of
   pairs where both policies succeed (so a broken baseline cannot inflate the
   comparison), bootstrap 95% intervals, and a named failure taxonomy.
@@ -110,6 +113,10 @@ the commands in fresh physics. A mission's own status text can never pass a chec
 ## 6. Results
 
 ### Held-out generated warehouses (20 worlds x 2 orders x 2 policies, run once)
+
+These are archived results from the earlier private repository. The files are
+committed here, but this repository does not contain the commits they cite, so
+the run's provenance cannot be checked from this history.
 
 | metric | baseline | risk-aware | requirement |
 |---|---|---|---|
