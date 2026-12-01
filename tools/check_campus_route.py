@@ -154,14 +154,19 @@ def _send_route(layout, waypoints, log, probe_keepout=True, watch=None, sim_limi
         rclpy.shutdown()
 
 
-def drive(run_dir, layout, waypoints, static, launch_args=(), **options):
-    """One simulator drive: return (succeeded, detail, probe problems, record)."""
+def drive(run_dir, layout, waypoints, static, launch_args=(), extra_models="", scenario=None, scenario_out=None,
+          **options):
+    """One simulator drive: return (succeeded, detail, probe problems, record).
+
+    ``extra_models`` is SDF added to the world; ``scenario`` is moved by the harness-side scenario driver,
+    which writes what it did to ``scenario_out``.
+    """
     run_dir.mkdir(parents=True)
     layout_path = run_dir / "layout.json"
     layout_path.write_text(json.dumps(layout))
     built = campus.build_world(layout)
     world_path = run_dir / "world.sdf"
-    world_path.write_text(built.sdf)
+    world_path.write_text(built.sdf.replace("  </world>", extra_models + "  </world>"))
     map_yaml = static.write(run_dir, "map")
     mask_yaml = campus_nav.keepout_grid(layout).write(run_dir, "mask")
     record_path = run_dir / "run_record.jsonl"
@@ -171,6 +176,15 @@ def drive(run_dir, layout, waypoints, static, launch_args=(), **options):
         ["python3", str(ROOT / "ros2_ws/src/patrol_sim/scripts/recorder.py"), "--world", built.metadata["name"],
          "--out", str(record_path)], env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     check_gnss.active.append(recorder)
+    helpers = [recorder]
+    if scenario is not None:
+        scenario_path = run_dir / "scenario.json"
+        scenario_path.write_text(json.dumps(scenario))
+        helpers.append(subprocess.Popen(
+            ["python3", str(ROOT / "ros2_ws/src/patrol_sim/scripts/scenario_driver.py"), "--scenario",
+             str(scenario_path), "--out", str(scenario_out), "--request-process"],
+            env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True))
+        check_gnss.active.append(helpers[-1])
     launch = subprocess.Popen(
         ["ros2", "launch", "patrol_sim", "campus_route.launch.py", f"world:={world_path}",
          f"layout:={layout_path}", f"map:={map_yaml}", f"mask:={mask_yaml}", *launch_args],
@@ -179,9 +193,10 @@ def drive(run_dir, layout, waypoints, static, launch_args=(), **options):
     try:
         succeeded, detail, probe = _send_route(layout, waypoints, log, **options)
     finally:
-        for process in (launch, recorder):
+        for process in (launch, *helpers):
             check_gnss.stop_process_group(process)
-            check_gnss.active.remove(process)
+            if process in check_gnss.active:          # a signal handler may already have emptied the list
+                check_gnss.active.remove(process)
         log.close()
     return succeeded, detail, probe, read_record(record_path)
 

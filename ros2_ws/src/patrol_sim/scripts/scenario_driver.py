@@ -3,12 +3,15 @@
 recorder: Gazebo transport only, no ROS, never part of the stack under test. Time is the simulation clock (gz topic /clock).
 usage: scenario_driver.py --scenario scenario.json --out applied.json
 """
-import argparse, json, math, signal, sys, threading, time
+import argparse, json, math, signal, subprocess, sys, threading, time
+from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--scenario", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--rate-hz", type=float, default=20.0)
+ap.add_argument("--request-process", action="store_true",
+                help="send set_pose from pose_requester.py (needed where pose and clock arrive at hundreds of hertz)")
 args = ap.parse_args()
 sc = json.load(open(args.scenario))
 
@@ -77,7 +80,23 @@ lock = threading.Lock()
 service = f"/world/{sc['world']}/set_pose"
 
 
+requester = None
+if args.request_process:
+    requester = subprocess.Popen([sys.executable, str(Path(__file__).with_name("pose_requester.py")), service],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    if sc.get("blocks") or sc.get("kidnaps"):
+        sys.exit("scenario driver: --request-process cannot confirm a move, so it is for movers only")
+
+
 def set_pose(name, x, y, z, yaw=0.0):
+    if requester is not None:                           # the outcome is counted by the requester, reported at the end
+        try:
+            requester.stdin.write(json.dumps({"name": name, "x": x, "y": y, "z": z, "yaw": yaw}) + "\n")
+            requester.stdin.flush()
+        except BrokenPipeError:
+            state["requester_died"] = True
+            return False
+        return True
     req = Pose()
     req.name, req.position.x, req.position.y, req.position.z = name, x, y, z
     req.orientation.z, req.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
@@ -172,5 +191,12 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
+    if requester is not None:
+        try:
+            out, _ = requester.communicate(timeout=10)
+            state.update(json.loads(out.strip().splitlines()[-1]))
+        except (subprocess.TimeoutExpired, OSError, ValueError, IndexError):
+            requester.kill()
+            state.update({"requests": 0, "failed_requests": 0})        # no totals: the run reads as not having happened
     json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "placed": state["placed"], "kidnaps": kidnapped, "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
               open(args.out, "w"))

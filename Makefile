@@ -181,3 +181,7 @@ check-campus-route:
 .PHONY: check-ramps
 check-ramps:
 	bash tools/run_ros_tool.sh tools/check_ramps.py $(ARGS)
+
+.PHONY: check-campus-benchmark
+check-campus-benchmark:
+	bash tools/run_ros_tool.sh tools/check_campus_benchmark.py $(ARGS)
