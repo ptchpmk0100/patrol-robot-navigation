@@ -6,7 +6,7 @@ A simulated patrol robot built on **ROS 2 Jazzy, Gazebo Harmonic and Nav2**, wit
 
 https://github.com/user-attachments/assets/2db58fcd-565b-483a-b167-fc72118cc99a
 
-*One recorded indoor patrol: three checkpoints and back to the dock, with the LiDAR scan, planned path and driven trail drawn over the scene. This run passed the evaluator with 0 collisions, a 173.7 s mission and 0.44 m minimum clearance (commit `af4af06`; behaviour tree, risk-aware planner configuration and watchdog on). The factory scene is for the demo only and is not one of the benchmark worlds. The file is also in the repository: [media/patrol_demo_v4.mp4](media/patrol_demo_v4.mp4).*
+*One recorded indoor patrol: three checkpoints and back to the dock, with the LiDAR scan, planned path and driven trail drawn over the scene. This run passed the evaluator with 0 collisions, a 173.7 s mission and 0.44 m minimum clearance (commit `de6b88b`; behaviour tree, risk-aware planner configuration and watchdog on). The factory scene is for the demo only and is not one of the benchmark worlds. The file is also in the repository: [media/patrol_demo_v4.mp4](media/patrol_demo_v4.mp4).*
 
 <sub>Scene models from [Gazebo Fuel](https://fuel.gazebosim.org) (OpenRobotics): Pallet_Rack, Forklift, Packing_Station, Pallet_Jack and Pallet_Standard by Cole Biesemeyer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), placed and scaled, meshes unmodified; further CC0 models in [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md).</sub>
 

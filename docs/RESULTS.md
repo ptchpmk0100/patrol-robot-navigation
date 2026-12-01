@@ -6,6 +6,8 @@ Every number here is from simulation. Folders named under `outputs/` are local r
 
 **Sealed benchmark:** 10 world seeds generated once and committed only as a hash, stack frozen under the git tag `sealed-stack-v1`, 5 repeats per world, run once (outputs/sealed/20261124-214439). A failed start counts as a failed run.
 
+History was rewritten on 2026-12-01 to remove a personal email address from one line of `ros2_ws/src/patrol_sim/package.xml`. Commit IDs changed. The tag `sealed-stack-v1` moved from `33e474b` to `eec225d`; the tagged files differ from the originally frozen files only in that one line.
+
 | stack | runs passed | worlds all-pass | collisions | median mission time (s) | worst run (s) | time ratio vs baseline (median / worst world) | worst clearance (m) |
 |---|---|---|---|---|---|---|---|
 | Nav2 baseline (Smac 2D + shim + pure pursuit) | 47 / 50 | 9 / 10 | 0 | 112.1 | 140.5 | 1 | 0.031 |
@@ -20,13 +22,13 @@ The baseline compared against here is the run of 2026-11-23 (worst clearance 0.0
 
 **3D odometry bake-off** (rule committed before any run; ATE against ground truth, seeds 1 to 3): rko-lio 0.386 m, kiss-icp 0.430 m, kiss-slam 0.441 m, all real time. Chosen: rko-lio (accepted as final on 2026-11-30); fast-lio2 and glim were not run.
 
-**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays); safety (with the watchdog and patrol behaviour tree on, both off by default, on world 101: `make check-safety` passed in one run at `3c50d67`); patrol behaviour tree (skips with a recorded reason; `make check-bt` passed in one run at `3c50d67`, with the dock reached in 10 / 10 cases). The two later commits change only kidnap recovery.
+**Other checks** (each a `make` target): controller comparison (6 worlds x 3 repeats: MPPI 18 / 18 but 1.21 times slower than the shim + pure pursuit, so the baseline stays); safety (with the watchdog and patrol behaviour tree on, both off by default, on world 101: `make check-safety` passed in one run at `9f9beff`); patrol behaviour tree (skips with a recorded reason; `make check-bt` passed in one run at `9f9beff`, with the dock reached in 10 / 10 cases). The two later commits change only kidnap recovery.
 
 ## Outdoor campus (phase 3)
 
 A hand-built 70 x 50 m campus with made-up coordinates: buildings, paved paths, a 1:12 ramp, lawns and a pond as keep-out zones. Wheel odometry, IMU and a simulated GNSS receiver (1 m horizontal noise, no fixes inside marked zones near buildings) are fused by two `robot_localization` EKFs and `navsat_transform`. Nav2 drives routes given as latitude and longitude. The campus robot differs from the indoor one: a GNSS receiver, and its chassis mass placed 0.10 m further forward so that the tail does not hit the ramp.
 
-Measured on 2026-12-01 at `9d4ba54`; limits were approved before the first accuracy run.
+Measured on 2026-12-01 at `c2e235c`; limits were approved before the first accuracy run.
 
 | check | result |
 |---|---|
