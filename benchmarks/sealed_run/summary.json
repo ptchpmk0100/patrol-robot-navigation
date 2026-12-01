@@ -1,0 +1,87 @@
+{
+ "seeds_sha256": "f347f5c9131c3b50499821382db626a8c059ed41546bc2d6f6c5ee616f699d61",
+ "stacks": {
+  "baseline": {
+   "runs": 50,
+   "passed_runs": 47,
+   "failed_starts": 0,
+   "aborted": 0,
+   "failed": 3,
+   "worlds_passed": 9,
+   "run_pass_rate": 0.94,
+   "mission_time_moving_median": 112.08599999999998,
+   "mission_time_moving_worst": 140.508,
+   "min_clearance_worst": 0.031201251524817675,
+   "collisions_total": 0
+  },
+  "risk_planner": {
+   "runs": 50,
+   "passed_runs": 47,
+   "failed_starts": 1,
+   "aborted": 0,
+   "failed": 2,
+   "worlds_passed": 8,
+   "run_pass_rate": 0.94,
+   "mission_time_moving_median": 112.68,
+   "mission_time_moving_worst": 147.156,
+   "min_clearance_worst": 0.04351250255733779,
+   "collisions_total": 0,
+   "against_baseline": {
+    "worlds": 10,
+    "base_worlds_all_pass": 9,
+    "own_worlds_all_pass": 8,
+    "regressions": 1,
+    "regressions_harness_only": 1,
+    "time_ratio_median": 1.006888959611424,
+    "time_ratio_worst": 1.0733854741842277,
+    "worlds_over_limit": 0,
+    "limit": 1.2,
+    "collisions_own": 0,
+    "own_failed": 2,
+    "own_failed_start": 1,
+    "own_aborted": 0,
+    "clearance_worst_base": 0.031201251524817675,
+    "clearance_worst_own": 0.04351250255733779,
+    "path_ratio_median_base": 1.0127280358198671,
+    "path_ratio_median_own": 1.02008354209141
+   }
+  },
+  "voronoi": {
+   "runs": 50,
+   "passed_runs": 49,
+   "failed_starts": 0,
+   "aborted": 0,
+   "failed": 1,
+   "worlds_passed": 9,
+   "run_pass_rate": 0.98,
+   "mission_time_moving_median": 136.194,
+   "mission_time_moving_worst": 154.244,
+   "min_clearance_worst": 0.01707750976516437,
+   "collisions_total": 0,
+   "against_baseline": {
+    "worlds": 10,
+    "base_worlds_all_pass": 9,
+    "own_worlds_all_pass": 9,
+    "regressions": 0,
+    "regressions_harness_only": 0,
+    "time_ratio_median": 1.150711521702026,
+    "time_ratio_worst": 1.2895926028921025,
+    "worlds_over_limit": 3,
+    "limit": 1.2,
+    "collisions_own": 0,
+    "own_failed": 1,
+    "own_failed_start": 0,
+    "own_aborted": 0,
+    "clearance_worst_base": 0.031201251524817675,
+    "clearance_worst_own": 0.01707750976516437,
+    "path_ratio_median_base": 1.0127280358198671,
+    "path_ratio_median_own": 1.1048826419005187
+   }
+  }
+ },
+ "exit_codes": {
+  "baseline": 0,
+  "risk_planner": 0,
+  "voronoi": 0
+ }
+}

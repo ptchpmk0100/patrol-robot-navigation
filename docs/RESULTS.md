@@ -4,7 +4,7 @@ Every number here is from simulation. Folders named under `outputs/` are local r
 
 ## Results (all simulated, CPU only, 12 cores)
 
-**Sealed benchmark:** 10 world seeds generated once and committed only as a hash, stack frozen under the git tag `sealed-stack-v1`, 5 repeats per world, run once (outputs/sealed/20261124-214439). A failed start counts as a failed run.
+**Sealed benchmark:** 10 world seeds generated once and committed only as a hash, stack frozen under the git tag `sealed-stack-v1`, 5 repeats per world, run once (local run folder `outputs/sealed/20261124-214439`; [committed evidence](../benchmarks/sealed_run/)). A failed start counts as a failed run.
 
 History was rewritten on 2026-12-01 to remove a personal email address from one line of `ros2_ws/src/patrol_sim/package.xml`. Commit IDs changed. The tag `sealed-stack-v1` moved from `33e474b` to `eec225d`; the tagged files differ from the originally frozen files only in that one line.
 
@@ -16,7 +16,7 @@ Benchmark patrols and the demo video localize on the generator's true map. SLAM 
 | Risk-aware planner plugin | 47 / 50 (1 failed start) | 8 / 10 | 0 | 112.7 | 147.2 | 1.007 / 1.073 | 0.044 |
 | Voronoi patrol legs | 49 / 50 | 9 / 10 | 0 | 136.2 | 154.2 | 1.151 / 1.290 (3 worlds over the 1.2 limit) | 0.017 |
 
-Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: `outputs/sealed/20261124-214439/head_to_head_*.md`. The sealed Voronoi row measures the via-point design frozen under the tag (legs planned through Smac), which is also the design on this branch.
+Reading: the risk-aware plugin swaps in by configuration only, costs nothing in time and keeps the baseline's pass rate (the one extra miss is a simulator failed start). The Voronoi patrol is slower and, on both the development and the sealed worlds, passes with **less** clearance than waypoint following: it does not meet its own clearance criterion. Per-world tables: [committed sealed-run evidence](../benchmarks/sealed_run/). The sealed Voronoi row measures the via-point design frozen under the tag (legs planned through Smac), which is also the design on this branch.
 
 **Development benchmark** (20 generated worlds x 5 repeats): baseline 97 / 100, risk-aware plugin 99 / 100, Voronoi via-point design 98 / 100, 0 collisions in all three. A later design that sent the Voronoi path straight to the controller passed only 87 / 100 (0 collisions) and was reverted.
 
