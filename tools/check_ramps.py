@@ -2,7 +2,7 @@
 """Cross the campus ramp with Nav2 and check the ramp is never marked as an obstacle (ticket 44).
 
 Pass rules, fixed before the first run, for every one of ``REPEATS`` drives:
-  * the destination beyond the ramp is reached, within the proposed entrance radius,
+  * the destination beyond the ramp is reached, within the entrance radius,
   * the chassis rises at least 0.42 m (it really went over),
   * no collision (wheels and caster may touch the ramp surfaces),
   * the local costmap covered the ramp and never held a lethal cell inside it,
@@ -13,6 +13,7 @@ so matches the world to within the drift of this short drive; cells within
 ``EDGE_MARGIN_M`` of the ramp's sides are not judged.
 """
 import argparse
+from collections import deque
 import json
 import math
 import sys
@@ -36,16 +37,58 @@ GOAL = (13.0, 0.0)
 CONTROL_SIM_LIMIT_S = 90.0
 
 
+def _stamp(message):
+    return message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+
+
+def _lethal_coordinates(message, rect):
+    """Lethal costmap cell centres inside ``rect``, in the costmap's frame."""
+    info = message.info
+    x0, y0, width, height = rect
+    cells = []
+    for row in range(max(0, int((y0 - info.origin.position.y) / info.resolution)), info.height):
+        y = info.origin.position.y + (row + 0.5) * info.resolution
+        if y > y0 + height:
+            break
+        for col in range(max(0, int((x0 - info.origin.position.x) / info.resolution)), info.width):
+            x = info.origin.position.x + (col + 0.5) * info.resolution
+            if x > x0 + width:
+                break
+            if x >= x0 and y >= y0 and message.data[row * info.width + col] >= 100:
+                cells.append({"x": x, "y": y})
+    return cells
+
+
 def run_case(run_dir, projection="ramp_safe", sim_limit_s=route.SIM_TIME_LIMIT_S):
+    from nav_msgs.msg import Odometry
     from nav_msgs.msg import OccupancyGrid
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import LaserScan
 
     layout = campus.load_layout()
     layout["robot_spawn"] = [*START, 0.0]
     x, y, length, width = campus_nav.ramp_rect(layout)
     interior = [x, y + EDGE_MARGIN_M, length, width - 2 * EDGE_MARGIN_M]
-    seen = {"on_ramp": 0, "worst_lethal": 0}
+    seen = {"on_ramp": 0, "worst_lethal": 0, "diagnostic_lethal": 0}
+    latest_pose = None
+    scans = deque()
 
     def watch(node):
+        def on_pose(message):
+            nonlocal latest_pose
+            pose = message.pose.pose
+            q = pose.orientation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            latest_pose = {"stamp": _stamp(message), "x": pose.position.x, "y": pose.position.y, "yaw": yaw}
+
+        def on_scan(message):
+            stamp = _stamp(message)
+            scans.append({"stamp": stamp, "angle_min": message.angle_min,
+                          "angle_increment": message.angle_increment,
+                          "ranges": [value if math.isfinite(value) else None for value in message.ranges]})
+            while scans and scans[0]["stamp"] < stamp - 1.0:
+                scans.popleft()
+
         def on_costmap(message):
             info = message.info
             covered, lethal = campus_nav.lethal_cells(
@@ -53,6 +96,15 @@ def run_case(run_dir, projection="ramp_safe", sim_limit_s=route.SIM_TIME_LIMIT_S
                  "width": info.width, "height": info.height, "data": message.data}, interior)
             seen["on_ramp"] += covered > 0
             seen["worst_lethal"] = max(seen["worst_lethal"], lethal)
+            if lethal > seen["diagnostic_lethal"]:
+                sim_time = _stamp(message)
+                diagnostic = {"sim_time": sim_time, "cells_odom": _lethal_coordinates(message, interior),
+                              "robot_pose": latest_pose,
+                              "scans": [scan for scan in scans if sim_time - 1.0 <= scan["stamp"] <= sim_time]}
+                (run_dir / "lethal.json").write_text(json.dumps(diagnostic, indent=2, allow_nan=False) + "\n")
+                seen["diagnostic_lethal"] = lethal
+        node.create_subscription(Odometry, "/odometry/local", on_pose, 10)
+        node.create_subscription(LaserScan, "/scan", on_scan, qos_profile_sensor_data)
         node.create_subscription(OccupancyGrid, "/local_costmap/costmap", on_costmap, 10)
 
     succeeded, detail, _probe, record = route.drive(
