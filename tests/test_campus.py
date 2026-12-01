@@ -101,6 +101,14 @@ def test_generation_is_byte_deterministic():
     assert a.metadata == b.metadata
 
 
+def test_campus_robot_moves_the_chassis_inertia_forward_without_changing_the_shared_model():
+    campus_sdf = campus.build_world().sdf
+    shared_sdf = campus.ROBOT_MODEL_FILE.read_text()
+    inertial_pose = "<inertial><pose>0.10 0 0 0 0 0</pose>"
+    assert inertial_pose in campus_sdf
+    assert inertial_pose not in shared_sdf
+
+
 def test_world_fits_inside_declared_80_by_60_m_bounds():
     built = campus.build_world()
     bounds = built.metadata["bounds"]

@@ -103,6 +103,8 @@ def _campus_robot_model(spawn):
     body = model.split('<model name="patrol_bot">', 1)[1].rsplit("</model>", 1)[0]
     body = _replace_once(body, "<pose>0 0 0.16 0 0 0</pose>",
                          f"<pose>{spawn[0]} {spawn[1]} 0.16 0 0 {spawn[2]}</pose>")
+    body = _replace_once(body, "<inertial><mass>10</mass>",
+                         "<inertial><pose>0.10 0 0 0 0 0</pose><mass>10</mass>")
     noise = f"{metres_to_degrees(GNSS_HORIZONTAL_NOISE_M):.15e}"
     sensor = f'''      <sensor name="campus_gnss" type="navsat">
         <always_on>true</always_on>
