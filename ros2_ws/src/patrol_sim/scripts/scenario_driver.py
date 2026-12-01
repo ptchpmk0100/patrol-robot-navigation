@@ -3,7 +3,7 @@
 recorder: Gazebo transport only, no ROS, never part of the stack under test. Time is the simulation clock (gz topic /clock).
 usage: scenario_driver.py --scenario scenario.json --out applied.json
 """
-import argparse, json, math, signal, subprocess, sys, threading, time
+import argparse, copy, json, math, signal, subprocess, sys, threading, time
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
@@ -12,8 +12,13 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--rate-hz", type=float, default=20.0)
 ap.add_argument("--request-process", action="store_true",
                 help="send set_pose from pose_requester.py (needed where pose and clock arrive at hundreds of hertz)")
+ap.add_argument("--avoid-robot-overlap", action="store_true",
+                help="hold a mover step that would overlap the robot footprint")
 args = ap.parse_args()
 sc = json.load(open(args.scenario))
+
+if args.avoid_robot_overlap:
+    from patrol_worlds.campus_variants import mover_step_overlaps_robot
 
 from gz.msgs10.boolean_pb2 import Boolean
 from gz.msgs10.clock_pb2 import Clock
@@ -144,6 +149,7 @@ last = -1.0
 prev_t = None
 walk = {}
 moved = {}
+held_steps = {}
 t_start = None
 try:
     while True:
@@ -162,7 +168,18 @@ try:
         for m in sc["movers"]:
             st = walk.setdefault(m["name"], new_walker(m))
             before = list(st["pos"])
-            x, y = step_mover(st, m, [robot["x"], robot["y"]] if robot else None, dt)
+            if args.avoid_robot_overlap and robot:
+                candidate = copy.deepcopy(st)
+                x, y = step_mover(candidate, m, [robot["x"], robot["y"]], dt)
+                if math.dist(before, (x, y)) > 0.0 and mover_step_overlaps_robot(
+                        (x, y), m["size"], (robot["x"], robot["y"], robot["yaw"])):
+                    x, y = before
+                    held_steps[m["name"]] = held_steps.get(m["name"], 0) + 1
+                else:
+                    st.clear()
+                    st.update(candidate)
+            else:
+                x, y = step_mover(st, m, [robot["x"], robot["y"]] if robot else None, dt)
             moved[m["name"]] = moved.get(m["name"], 0.0) + math.dist(before, [x, y])
             set_pose(m["name"], x, y, m["z"])
         for k in sc.get("kidnaps", []):                       # ticket 36: teleport the robot (the odometry does not follow)
@@ -198,5 +215,5 @@ finally:
         except (subprocess.TimeoutExpired, OSError, ValueError, IndexError):
             requester.kill()
             state.update({"requests": 0, "failed_requests": 0})        # no totals: the run reads as not having happened
-    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "placed": state["placed"], "kidnaps": kidnapped, "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
+    json.dump({"yielded_s": {k: round(v["frozen_s"], 2) for k, v in walk.items()}, "moved_m": {k: round(v, 2) for k, v in moved.items()}, "held_steps": held_steps, "placed": state["placed"], "kidnaps": kidnapped, "trigger": state["trigger"], "requests": state["requests"], "failed_requests": state["failed"]},
               open(args.out, "w"))

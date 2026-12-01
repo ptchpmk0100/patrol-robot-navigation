@@ -22,6 +22,7 @@ ROUTE_DROPOUT = {"north": "extra_north", "south": "extra_south", "west_spine": "
 MAX_FAILED_REQUEST_SHARE = 0.05
 PEDESTRIAN_SIZE, PEDESTRIAN_HEIGHT, PEDESTRIAN_SPEED = (0.5, 0.5), 1.7, 0.4
 YIELD_IN_M, YIELD_OUT_M = 1.3, 1.6          # same as the indoor movers: a person waits when the robot is close
+ROBOT_OVERLAP_MARGIN_M = 0.1
 # Each walks across one route and back.
 PEDESTRIAN_PATHS = {
     "walker_north": [[-6.0, 5.5], [-6.0, 9.0]],
@@ -76,6 +77,26 @@ def met_walker(route_name, movers) -> bool:
     return bool(movers) and movers.get("yielded_s", {}).get(ROUTE_WALKER[route_name], 0.0) > 0.0
 
 
+def mover_step_overlaps_robot(mover_position, mover_size, robot_pose, margin=ROBOT_OVERLAP_MARGIN_M) -> bool:
+    """Whether an axis-aligned mover box overlaps the robot footprint grown by ``margin``."""
+    mx, my = mover_position
+    sx, sy = mover_size
+    rx, ry, yaw = robot_pose
+    forward = (math.cos(yaw), math.sin(yaw))
+    side = (-forward[1], forward[0])
+    offset = (mx - rx, my - ry)
+    robot_half = (ROBOT["half_length"] + margin, ROBOT["half_width"] + margin)
+    mover_half = (sx / 2, sy / 2)
+    for axis in ((1.0, 0.0), (0.0, 1.0), forward, side):
+        distance = abs(offset[0] * axis[0] + offset[1] * axis[1])
+        mover_radius = mover_half[0] * abs(axis[0]) + mover_half[1] * abs(axis[1])
+        robot_radius = (robot_half[0] * abs(forward[0] * axis[0] + forward[1] * axis[1])
+                        + robot_half[1] * abs(side[0] * axis[0] + side[1] * axis[1]))
+        if distance > mover_radius + robot_radius:
+            return False
+    return True
+
+
 def build(layout, variant):
     if variant not in VARIANTS:
         raise ValueError(f"unknown campus variant: {variant}")
@@ -87,7 +108,7 @@ def build(layout, variant):
         for name, path in PEDESTRIAN_PATHS.items():
             models += _model(name, [*path[0], PEDESTRIAN_HEIGHT / 2], PEDESTRIAN_SIZE, PEDESTRIAN_HEIGHT)
             movers.append({"name": name, "route": path, "speed": PEDESTRIAN_SPEED, "z": PEDESTRIAN_HEIGHT / 2,
-                           "yield_in": YIELD_IN_M, "yield_out": YIELD_OUT_M})
+                           "size": PEDESTRIAN_SIZE, "yield_in": YIELD_IN_M, "yield_out": YIELD_OUT_M})
     elif variant == "gnss_dropout":
         layout = copy.deepcopy(layout)
         layout["gnss_dropout_zones"] += [{"name": name, "polygon": polygon} for name, polygon in EXTRA_DROPOUT]

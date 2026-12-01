@@ -182,7 +182,7 @@ def drive(run_dir, layout, waypoints, static, launch_args=(), extra_models="", s
         scenario_path.write_text(json.dumps(scenario))
         helpers.append(subprocess.Popen(
             ["python3", str(ROOT / "ros2_ws/src/patrol_sim/scripts/scenario_driver.py"), "--scenario",
-             str(scenario_path), "--out", str(scenario_out), "--request-process"],
+             str(scenario_path), "--out", str(scenario_out), "--request-process", "--avoid-robot-overlap"],
             env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True))
         check_gnss.active.append(helpers[-1])
     launch = subprocess.Popen(

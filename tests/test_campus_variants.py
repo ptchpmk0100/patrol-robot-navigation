@@ -1,5 +1,6 @@
 """Campus variants for the benchmark, and how one run is classified."""
 import json
+import math
 
 import pytest
 
@@ -28,6 +29,17 @@ def test_every_route_is_crossed_by_a_pedestrian(layout):
         points = campus_nav.route_points(layout, name)
         assert any(cv.crosses(points, mover["route"]) for mover in movers), name
     assert all(f'<model name="{m["name"]}">' in models for m in movers)
+
+
+def test_a_pedestrian_step_overlapping_the_grown_robot_footprint_is_held():
+    assert cv.mover_step_overlaps_robot((0.84, 0.0), cv.PEDESTRIAN_SIZE, (0.0, 0.0, 0.0))
+    assert not cv.mover_step_overlaps_robot((0.86, 0.0), cv.PEDESTRIAN_SIZE, (0.0, 0.0, 0.0))
+
+
+def test_pedestrian_overlap_uses_the_robot_yaw():
+    robot = (2.0, 3.0, math.pi / 2)
+    assert cv.mover_step_overlaps_robot((2.0, 3.84), cv.PEDESTRIAN_SIZE, robot)
+    assert not cv.mover_step_overlaps_robot((2.86, 3.0), cv.PEDESTRIAN_SIZE, robot)
 
 
 def test_dropout_variant_adds_a_zone_on_every_route_without_changing_the_original(layout):

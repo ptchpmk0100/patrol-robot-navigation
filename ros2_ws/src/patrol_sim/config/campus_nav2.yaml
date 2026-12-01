@@ -1,6 +1,6 @@
 # Nav2 for the campus GPS routes (ticket 43). Localization is the ticket 42 fusion (ekf_odom gives odom -> base_link,
-# ekf_map gives map -> odom). The global costmap is the generated campus map plus a keep-out filter; walls the map
-# misses by localization error are caught by the scan in the local costmap and the collision monitor.
+# ekf_map gives map -> odom). Both costmaps combine the generated campus map or rolling window with scan obstacles and
+# the keep-out filter; the collision monitor provides the final reactive layer.
 /**:
   ros__parameters:
     use_sim_time: True
@@ -144,7 +144,7 @@ global_costmap:
       resolution: 0.1
       track_unknown_space: false
       footprint: "[[0.5, 0.39], [0.5, -0.39], [-0.5, -0.39], [-0.5, 0.39]]"
-      plugins: ["static_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       filters: ["keepout_filter"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
@@ -153,6 +153,20 @@ global_costmap:
         plugin: "nav2_costmap_2d::KeepoutFilter"
         enabled: True
         filter_info_topic: "/costmap_filter_info"
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: scan
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 12.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 10.0
+          obstacle_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 2.5

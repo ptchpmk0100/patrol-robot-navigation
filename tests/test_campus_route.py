@@ -1,10 +1,14 @@
 """Public seams of the campus GPS-route check: maps, waypoints and the pass rules."""
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from patrol_gnss.core import dropout_zone_at
 from patrol_worlds import campus, campus_nav
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
@@ -18,6 +22,14 @@ def test_static_map_marks_buildings_and_the_ramp_but_not_paths(layout):
     assert static.value_at(1.0, 0.0) == campus_nav.LETHAL         # ramp: left to ticket 44
     assert static.value_at(-22.0, 7.75) == campus_nav.FREE        # entrance
     assert static.value_at(0.0, 15.0) == campus_nav.FREE          # the pond is the mask's job
+
+
+def test_global_costmap_marks_and_clears_scan_obstacles_before_inflation():
+    config = yaml.safe_load((ROOT / "ros2_ws/src/patrol_sim/config/campus_nav2.yaml").read_text())
+    local = config["local_costmap"]["local_costmap"]["ros__parameters"]
+    global_ = config["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert global_["plugins"].index("obstacle_layer") < global_["plugins"].index("inflation_layer")
+    assert global_["obstacle_layer"] == local["obstacle_layer"]
 
 
 def test_keepout_mask_forbids_lawns_and_pond_and_discourages_bare_ground(layout):
