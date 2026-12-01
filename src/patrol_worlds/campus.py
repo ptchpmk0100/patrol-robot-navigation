@@ -12,8 +12,11 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from patrol_gnss.core import GNSS_HORIZONTAL_NOISE_M, metres_to_degrees
+
 
 LAYOUT_FILE = Path(__file__).with_name("campus_layout.json")
+ROBOT_MODEL_FILE = Path(__file__).resolve().parents[2] / "ros2_ws/src/patrol_sim/models/patrol_bot/model.sdf"
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,31 @@ def _ramp_geometry(ramp):
     ]
 
 
+def _replace_once(text, marker, replacement):
+    if marker not in text:
+        raise ValueError(f"shared robot model no longer contains {marker!r}")
+    return text.replace(marker, replacement, 1)
+
+
+def _campus_robot_model(spawn):
+    """Inline the shared robot with one campus-only NavSat sensor added."""
+    model = ROBOT_MODEL_FILE.read_text()
+    body = model.split('<model name="patrol_bot">', 1)[1].rsplit("</model>", 1)[0]
+    body = _replace_once(body, "<pose>0 0 0.16 0 0 0</pose>",
+                         f"<pose>{spawn[0]} {spawn[1]} 0.16 0 0 {spawn[2]}</pose>")
+    noise = f"{metres_to_degrees(GNSS_HORIZONTAL_NOISE_M):.15e}"
+    sensor = f'''      <sensor name="campus_gnss" type="navsat">
+        <always_on>true</always_on>
+        <update_rate>5</update_rate>
+        <topic>/gnss/raw</topic>
+        <gz_frame_id>base_link</gz_frame_id>
+        <navsat><position_sensing><horizontal><noise type="gaussian"><mean>0</mean><stddev>{noise}</stddev></noise></horizontal></position_sensing></navsat>
+      </sensor>
+'''
+    body = _replace_once(body, "    </link>", sensor + "    </link>")
+    return f'    <model name="patrol_bot">{body}</model>'
+
+
 def build_world(layout: dict | None = None, *, mutant: bool = False) -> CampusWorld:
     """Build deterministic Gazebo SDF and normalized metadata from a layout."""
     data = copy.deepcopy(layout if layout is not None else load_layout())
@@ -157,6 +185,7 @@ def build_world(layout: dict | None = None, *, mutant: bool = False) -> CampusWo
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
     <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
     <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"><dynamic_pose_hz>250</dynamic_pose_hz></plugin>
     <spherical_coordinates>
@@ -170,7 +199,7 @@ def build_world(layout: dict | None = None, *, mutant: bool = False) -> CampusWo
       <visual name="visual"><geometry><plane><normal>0 0 1</normal><size>{xmax - xmin} {ymax - ymin}</size></plane></geometry>
       <material><ambient>0.68 0.66 0.58 1</ambient><diffuse>0.68 0.66 0.58 1</diffuse></material></visual></link></model>
 {chr(10).join(models)}
-    <include><uri>model://patrol_bot</uri><pose>{sx} {sy} 0.16 0 0 {syaw}</pose></include>
+{_campus_robot_model((sx, sy, syaw))}
   </world>
 </sdf>
 '''

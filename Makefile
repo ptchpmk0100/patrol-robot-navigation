@@ -169,3 +169,7 @@ check-voronoi-patrol:
 .PHONY: check-campus
 check-campus:
 	bash tools/run_ros_tool.sh tools/check_campus.py $(ARGS)
+
+.PHONY: check-gnss
+check-gnss:
+	bash tools/run_ros_tool.sh tools/check_gnss.py $(ARGS)

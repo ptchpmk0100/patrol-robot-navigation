@@ -64,14 +64,15 @@
     "polygon": [[-5.0, 11.0], [5.0, 11.0], [5.0, 20.0], [-5.0, 20.0]]
   },
   "gnss_dropout_zones": [
-    {"name": "science_shadow", "polygon": [[-19.0, 7.25], [-17.0, 7.25], [-17.0, 8.25], [-19.0, 8.25]]},
-    {"name": "library_shadow", "polygon": [[14.0, 7.25], [16.0, 7.25], [16.0, 8.25], [14.0, 8.25]]},
-    {"name": "engineering_shadow", "polygon": [[14.0, -8.75], [16.0, -8.75], [16.0, -7.75], [14.0, -7.75]]}
+    {"name": "science_shadow", "polygon": [[-24.0, 7.0], [-14.5, 7.0], [-14.5, 8.5], [-24.0, 8.5]]},
+    {"name": "library_shadow", "polygon": [[10.5, 7.25], [19.5, 7.25], [19.5, 8.25], [10.5, 8.25]]},
+    {"name": "engineering_shadow", "polygon": [[10.5, -8.75], [19.5, -8.75], [19.5, -7.75], [10.5, -7.75]]}
   ],
   "planned_routes": [
     {"name": "north_buildings", "from": "science_south", "to": "library_south", "waypoints": [[-22.0, 7.75], [20.0, 7.75]]},
     {"name": "south_buildings", "from": "administration_north", "to": "engineering_north", "waypoints": [[-22.0, -8.25], [20.0, -8.25]]},
-    {"name": "ramp_loop", "from": "science_south", "to": "engineering_north", "waypoints": [[-22.0, 7.75], [-22.0, 0.0], [-6.5, 0.0], [8.5, 0.0], [20.0, 0.0], [20.0, -8.25]]}
+    {"name": "ramp_loop", "from": "science_south", "to": "engineering_north", "waypoints": [[-22.0, 7.75], [-22.0, 0.0], [-6.5, 0.0], [8.5, 0.0], [20.0, 0.0], [20.0, -8.25]]},
+    {"name": "gnss_check", "from": "robot_spawn", "to": "central_west", "waypoints": [[-10.0, 0.0], [20.0, 0.0], [20.0, 7.75], [-22.0, 7.75], [-22.0, 0.0]]}
   ],
   "mutant_wall": {"name": "campus_mutant_wall", "center": [0.5, 0.0, 1.5], "size": [0.25, 4.0, 2.0]}
 }

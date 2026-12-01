@@ -155,7 +155,7 @@ def test_paved_area_graph_connects_all_entrances():
     for entrance in md["entrances"]:
         assert any(i in reached and _point_in_polygon(entrance["position"], p["polygon"])
                    for i, p in enumerate(areas)), entrance["name"]
-    assert len(md["planned_routes"]) == 3
+    assert len(md["planned_routes"]) == 4
 
 
 def test_lawns_and_pond_do_not_overlap_paved_areas():
@@ -206,6 +206,21 @@ def test_each_dropout_zone_is_reachable_beside_a_building_and_crossed_by_a_route
                 crossed = True
                 break
         assert crossed, zone["name"]
+
+
+def test_each_dropout_zone_contains_at_least_eight_metres_of_a_planned_route():
+    md = campus.build_world().metadata
+    for zone in md["gnss_dropout_zones"]:
+        longest = 0.0
+        for route in md["planned_routes"]:
+            samples = _polyline_samples(route["waypoints"])
+            inside_m = sum(
+                math.dist(a, b)
+                for a, b in zip(samples, samples[1:])
+                if _point_in_polygon([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], zone["polygon"])
+            )
+            longest = max(longest, inside_m)
+        assert longest >= 8.0, (zone["name"], longest)
 
 
 def test_keepout_world_geometry_equals_the_recorded_rectangles():

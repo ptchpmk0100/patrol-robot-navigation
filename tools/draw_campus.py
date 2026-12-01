@@ -14,7 +14,8 @@ PX_PER_M = 12
 MARGIN = 24
 LEGEND_W = 250
 COLOURS = {"building": "#9b795e", "paved": "#aaa8a2", "parking": "#666a70",
-           "lawn": "#64a553", "pond": "#4d9bd1", "dropout": "#d85c71", "ramp": "#e0ad4f"}
+           "lawn": "#64a553", "pond": "#4d9bd1", "dropout": "#d85c71", "ramp": "#e0ad4f",
+           "gnss_route": "#2155c7"}
 
 
 def main():
@@ -67,6 +68,9 @@ def main():
         p = xy(entrance["position"])
         draw.ellipse((p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4), fill="#ffb000", outline="#1c1c1c")
         draw.text((p[0] + 6, p[1] - 8), entrance["name"], fill="#181818", font=font)
+    gnss_route = next(route for route in md["planned_routes"] if route["name"] == "gnss_check")
+    draw.line([xy(point) for point in gnss_route["waypoints"]], fill=COLOURS["gnss_route"], width=3, joint="curve")
+    draw.text(xy(gnss_route["waypoints"][0]), "GNSS start", fill=COLOURS["gnss_route"], font=font, anchor="mb")
     for zone in md["gnss_dropout_zones"]:
         polygon(zone["polygon"], None, COLOURS["dropout"], width=3)
         cx = sum(p[0] for p in zone["polygon"]) / len(zone["polygon"])
@@ -86,7 +90,7 @@ def main():
     for i, (label, colour) in enumerate((("building", COLOURS["building"]), ("paved path", COLOURS["paved"]),
                                          ("ramp", COLOURS["ramp"]), ("parking", COLOURS["parking"]),
                                          ("lawn keep-out", COLOURS["lawn"]), ("pond keep-out", COLOURS["pond"]),
-                                         ("GNSS dropout", COLOURS["dropout"]))):
+                                         ("GNSS dropout", COLOURS["dropout"]), ("GNSS check route", COLOURS["gnss_route"]))):
         y = MARGIN + 52 + i * 24
         draw.rectangle((lx, y, lx + 16, y + 16), fill=colour, outline="#333333")
         draw.text((lx + 24, y + 2), label, fill="#202428", font=font)
